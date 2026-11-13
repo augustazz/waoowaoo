@@ -121,11 +121,6 @@ tmp/
 # local agent scratch (public exposure is decided by scripts/edition/export-self-hosted.mjs, not here)
 /agent/
 
-# Local documentation is ignored by default; tracked public guides are explicit.
-docs/**
-!docs/INSTALL.md
-!docs/architecture/
-!docs/architecture/**
 /artifacts/browser-security/
 /artifacts/golden-journey/
 # GitHub CI workflows (internal)
