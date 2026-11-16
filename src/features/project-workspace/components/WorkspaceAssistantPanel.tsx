@@ -111,7 +111,7 @@ function WorkspaceAssistantRunFailureNotice({
             {failure.technical}
           </div>
         ) : null}
-        {failure.action === 'recharge' ? (
+        {failure.action === 'recharge' || failure.action === 'open_provider_settings' ? (
           <UserErrorActionLink
             action={failure.action}
             className="mt-1.5 inline-flex rounded-md border border-[var(--glass-tone-warning-fg)]/30 bg-white/70 px-2 py-1 text-xs font-medium text-[var(--glass-tone-warning-fg)] transition-colors hover:bg-white"

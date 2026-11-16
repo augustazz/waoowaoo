@@ -6,9 +6,9 @@ export const editionBilling = {
   async settleRealtimeLlmUsage(input) {
     return {
       status: 'ignored',
-      exactRetailCredits: input.exactRetailCredits,
-      chargedCredits: 0,
-      uncoveredMicrocredits: BigInt(0),
+      exactRetailAmount: input.exactRetailAmount,
+      chargedAmount: 0,
+      uncoveredMicrofen: BigInt(0),
     }
   },
 } satisfies EditionBillingContract

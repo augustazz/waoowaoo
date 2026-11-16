@@ -395,6 +395,7 @@ export async function admitAssistantRuntimeTurn(input: {
   readonly command: AssistantRuntimeSubmitCommand
   readonly threadId: string
   readonly clientPayloadHash: string
+  readonly assistantModelKey: string
 }): Promise<AdmissionView> {
   const command = input.command
   requireIdentity(command.requestId, 'ASSISTANT_RUNTIME_REQUEST_ID_INVALID', 128)
@@ -486,6 +487,11 @@ export async function admitAssistantRuntimeTurn(input: {
         requestId: command.requestId,
         status: 'queued',
         attempt: 0,
+        assistantModelKey: requireIdentity(
+          input.assistantModelKey,
+          'ASSISTANT_RUNTIME_MODEL_KEY_INVALID',
+          191,
+        ),
         userMessageJson: toJson(command.message),
         contextJson: toJson(command.context),
       },
@@ -919,6 +925,17 @@ export async function readAssistantRuntimeActiveTurn(input: {
     throw new Error('ASSISTANT_RUNTIME_ACTIVE_TURN_INVALID')
   }
   return { ...turnIdentity(turn), runtimeThreadId: thread.runtimeThreadId }
+}
+
+export async function hasAssistantRuntimeActiveTurn(scope: AssistantRuntimeScope): Promise<boolean> {
+  const active = await prisma.projectAgentTurn.findFirst({
+    where: {
+      thread: { projectId: scope.projectId, userId: scope.userId, assistantId: 'workspace-command' },
+      status: { in: [...ACTIVE_TURN_STATUSES] },
+    },
+    select: { id: true },
+  })
+  return active !== null
 }
 
 export async function resolveAssistantRuntimeMessageTarget(
@@ -1766,6 +1783,7 @@ export async function loadAssistantRuntimeTaskFollowUp(
 export async function admitAssistantRuntimeTaskFollowUp(input: {
   readonly batchId: string
   readonly expected: AssistantRuntimeTaskFollowUp
+  readonly assistantModelKey: string
 }): Promise<AdmissionView & { readonly followUp: AssistantRuntimeTaskFollowUp }> {
   const batchId = requireIdentity(input.batchId, 'ASSISTANT_RUNTIME_FOLLOW_UP_BATCH_ID_INVALID')
   const seed = await prisma.followUpBatch.findUnique({
@@ -1859,6 +1877,11 @@ export async function admitAssistantRuntimeTaskFollowUp(input: {
         requestId: followUp.requestId,
         status: 'queued',
         attempt: 0,
+        assistantModelKey: requireIdentity(
+          input.assistantModelKey,
+          'ASSISTANT_RUNTIME_MODEL_KEY_INVALID',
+          191,
+        ),
         userMessageJson: Prisma.JsonNull,
         contextJson: toJson(followUp.context),
       },

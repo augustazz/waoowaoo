@@ -28,6 +28,7 @@ import { API_AUTH_REQUIRED_EVENT } from '@/lib/api-fetch'
 import { isKnownErrorCode } from '@/lib/errors/codes'
 import { resolveClientErrorMessage } from '@/lib/errors/client'
 import { projectErrorForUser, type UserErrorAction } from '@/lib/errors/projection'
+import { isCnyLedger } from '@/lib/billing/display'
 
 // ============================================================
 // 类型定义
@@ -107,9 +108,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         const reference = resolved.facts.requestId
             ? ` ${t('referenceId', { id: resolved.facts.requestId })}`
             : ''
+        const commercial = isCnyLedger()
         const actionHandlers: Partial<Record<Exclude<UserErrorAction, null>, () => void>> = {
-            open_provider_settings: () => router.push('/profile?section=apiConfig'),
-            recharge: () => router.push('/pricing'),
+            // Commercial users cannot configure platform provider credentials.
+            ...(commercial ? {} : {
+                open_provider_settings: () => router.push('/profile?section=apiConfig'),
+            }),
+            recharge: () => router.push(commercial
+                ? { pathname: '/profile', query: { section: 'wallet' } }
+                : '/pricing'),
             relogin: () => router.push('/auth/signin'),
             retry: onRetry,
         }

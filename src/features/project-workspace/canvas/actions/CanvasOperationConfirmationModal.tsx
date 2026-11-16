@@ -1,6 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import { formatLedgerAmount, isCnyLedger } from '@/lib/billing/display'
 import GlassModalShell from '@/components/ui/primitives/GlassModalShell'
 import { AppIcon } from '@/components/ui/icons'
 import type { OperationPlanView } from '@/lib/operations/plan-contract'
@@ -23,6 +24,7 @@ export function CanvasOperationConfirmationModal({
 }) {
   const t = useTranslations('projectWorkflow.canvas.workspace.operationConfirm')
   const cost = plan?.quote.showCredits ? plan.quote.totalMaxFrozenCost ?? 0 : null
+  const cnyLedger = isCnyLedger()
   const targets = destructiveTargets ?? []
   const destructiveBody = targets.length > 1
     ? t('destructiveBodyMany', {
@@ -72,7 +74,11 @@ export function CanvasOperationConfirmationModal({
               {t('taskCount', { count: plan.taskCount })}
             </span>
             <span className="text-sm font-semibold tabular-nums text-[var(--glass-text-primary)]">
-              {cost === null ? t('priceHidden') : t('priceCredits', { cost })}
+              {cost === null
+                ? t('priceHidden')
+                : cnyLedger
+                  ? t('priceAmount', { amount: formatLedgerAmount(cost) })
+                  : t('priceCredits', { cost })}
             </span>
           </div>
         </div>

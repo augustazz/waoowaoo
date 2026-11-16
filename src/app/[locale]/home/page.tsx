@@ -14,6 +14,7 @@ import { BrandPageLoading } from '@/components/ui/BrandLoading'
 import { AppIcon, IconGradientDefs } from '@/components/ui/icons'
 import StoryInputComposer from '@/components/story-input/StoryInputComposer'
 import TypewriterHero from '@/components/home/TypewriterHero'
+import StoryStarter from '@/components/home/StoryStarter'
 import {
   PendingMediaFileChips,
   TextAttachmentChips,
@@ -22,7 +23,7 @@ import {
 import { useAttachmentFilePicker } from '@/components/project-assistant/useAttachmentFilePicker'
 import { Link, useRouter } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/api-fetch'
-import { submitHomeQuickStartLaunch } from '@/lib/home/quick-start-submit'
+import { submitHomeQuickStartLaunch, type HomeQuickStartRecovery } from '@/lib/home/quick-start-submit'
 import { formatDefaultProjectTimestamp } from '@/lib/projects/default-name'
 import { HOME_QUICK_START_MIN_ROWS } from '@/lib/ui/textarea-height'
 import {
@@ -86,6 +87,8 @@ export default function HomePage() {
   const [attachError, setAttachError] = useState<string | null>(null)
   const [createLoading, setCreateLoading] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const [recovery, setRecovery] = useState<HomeQuickStartRecovery | null>(null)
+  const submittingRef = useRef(false)
 
   // Object URLs power the local image previews; revoke them on unmount.
   const pendingMediaFilesRef = useRef(pendingMediaFiles)
@@ -131,24 +134,39 @@ export default function HomePage() {
   }, [session, fetchRecentProjects])
 
   // 创建项目并跳转
-  const handleCreate = async () => {
-    await submitHomeQuickStartLaunch({
-      inputValue,
-      videoRatio: DEFAULT_PROJECT_VIDEO_RATIO,
-      attachments,
-      mediaFiles: pendingMediaFiles.map((pending) => pending.file),
-      isSubmitting: createLoading,
-      apiFetch,
-      projectName: t('defaultProjectName', {
-        timestamp: formatDefaultProjectTimestamp(new Date()),
-      }),
-      setSubmitting: setCreateLoading,
-      setError: setCreateError,
-      navigate: (target) => {
-        router.push(target)
-      },
-      resolveErrorMessage: (error) => resolveClientError(error, t('createFailed')),
-    })
+  const handleCreate = async (storyMessage?: string, storyTitle?: string) => {
+    // The ref also excludes a second event before React commits disabled buttons.
+    if (submittingRef.current || attachUploading) return
+    if (!recovery && !(storyMessage ?? inputValue).trim() && attachments.length === 0 && pendingMediaFiles.length === 0) return
+    submittingRef.current = true
+    let failed = false
+    try {
+      await submitHomeQuickStartLaunch({
+        inputValue: storyMessage ?? inputValue,
+        videoRatio: DEFAULT_PROJECT_VIDEO_RATIO,
+        attachments,
+        mediaFiles: pendingMediaFiles.map((pending) => pending.file),
+        isSubmitting: createLoading,
+        apiFetch,
+        projectName: storyTitle ? `${storyTitle} ${formatDefaultProjectTimestamp(new Date())}` : t('defaultProjectName', {
+          timestamp: formatDefaultProjectTimestamp(new Date()),
+        }),
+        setSubmitting: (value) => {
+          setCreateLoading(value)
+          if (!value) failed = true
+        },
+        setError: setCreateError,
+        recovery,
+        onRecoveryChange: setRecovery,
+        navigate: (target) => {
+          router.push(target)
+        },
+        resolveErrorMessage: (error) => resolveClientError(error, t('createFailed')),
+      })
+    } finally {
+      // Hold the lock until navigation unmounts Home, unless a failure is retryable.
+      if (failed) submittingRef.current = false
+    }
   }
 
   const handleAttachmentUploaded = useCallback((attachment: ProjectAssistantTextAttachment) => {
@@ -207,12 +225,12 @@ export default function HomePage() {
   }, [])
 
   const handleComposerPaste = useCallback((event: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (createLoading) return
+    if (createLoading || recovery) return
     const files = Array.from(event.clipboardData?.files ?? []).filter(isProjectAssistantMediaFile)
     if (files.length === 0) return
     event.preventDefault()
     addPendingMediaFiles(files)
-  }, [addPendingMediaFiles, createLoading])
+  }, [addPendingMediaFiles, createLoading, recovery])
 
   // Picker files route by kind: media stays local until the project exists,
   // text files parse immediately through the text-attachment endpoint.
@@ -248,13 +266,13 @@ export default function HomePage() {
 
   const attachmentPicker = useAttachmentFilePicker({
     accept: `${PROJECT_ASSISTANT_TEXT_ATTACHMENT_ACCEPT},${PROJECT_ASSISTANT_MEDIA_ATTACHMENT_ACCEPT}`,
-    disabled: createLoading,
+    disabled: createLoading || recovery !== null,
     onFiles: (files) => { void handlePickedFiles(files) },
   })
 
   const createDisabled = (
     !inputValue.trim() && attachments.length === 0 && pendingMediaFiles.length === 0
-  ) || createLoading
+  ) || createLoading || attachUploading || recovery !== null
 
   // 时间格式化
   const formatTimeAgo = (dateString: string): string => {
@@ -273,7 +291,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="glass-page min-h-screen" style={{ backgroundColor: '#fcfcfd' }}>
+    <div className="glass-page min-h-screen overflow-x-clip" style={{ backgroundColor: '#fcfcfd' }}>
       <Navbar />
 
       {/* 自定义呼吸动画 */}
@@ -376,7 +394,7 @@ export default function HomePage() {
         }
       `}</style>
 
-      <main className="flex flex-col items-center pt-[13vh] pb-12 px-4 max-w-5xl mx-auto w-full">
+      <main className="flex flex-col items-center pt-[7vh] pb-8 px-4 max-w-5xl mx-auto w-full">
 
         {/* ─── 取景器整体包裹：标题 + 输入框 ─── */}
         <div className="w-full relative p-5 [--home-hero-focus-rack-duration:8s]">
@@ -449,13 +467,14 @@ export default function HomePage() {
 
             <StoryInputComposer
               value={inputValue}
+              disabled={createLoading || recovery !== null}
               onValueChange={(nextValue) => {
                 setInputValue(nextValue)
                 if (createError) {
                   setCreateError(null)
                 }
               }}
-              onSubmit={handleCreate}
+              onSubmit={() => handleCreate()}
               onPaste={handleComposerPaste}
               placeholder={t('inputPlaceholder')}
               minRows={HOME_QUICK_START_MIN_ROWS}
@@ -490,7 +509,7 @@ export default function HomePage() {
                     type="button"
                     aria-label={ta('attachments.openUpload')}
                     title={ta('attachments.openUpload')}
-                    disabled={createLoading || attachUploading || (
+                    disabled={createLoading || recovery !== null || attachUploading || (
                       attachments.length >= PROJECT_ASSISTANT_TEXT_ATTACHMENT_MAX_FILES
                       && pendingMediaFiles.length >= PROJECT_ASSISTANT_MEDIA_ATTACHMENT_MAX_FILES
                     )}
@@ -503,10 +522,10 @@ export default function HomePage() {
               )}
               footer={attachments.length > 0 || pendingMediaFiles.length > 0 || attachUploading || attachError || createError ? (
                 <div className="space-y-3">
-                  <TextAttachmentChips attachments={attachments} onRemove={createLoading ? undefined : handleRemoveAttachment} />
+                  <TextAttachmentChips attachments={attachments} onRemove={createLoading || recovery ? undefined : handleRemoveAttachment} />
                   <PendingMediaFileChips
                     files={pendingMediaFiles}
-                    onRemove={createLoading ? undefined : handleRemovePendingMediaFile}
+                    onRemove={createLoading || recovery ? undefined : handleRemovePendingMediaFile}
                   />
                   {attachUploading ? (
                     <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--glass-stroke-base)] bg-white/90 px-2.5 py-1.5 text-xs leading-none text-[var(--glass-text-secondary)] shadow-sm">
@@ -530,6 +549,29 @@ export default function HomePage() {
           </div>
         </div>
       </main>
+
+      {recovery && !createLoading && (
+        <section aria-live="polite" className="mx-auto mb-8 w-full max-w-5xl px-4">
+          <div className="glass-surface rounded-2xl border border-[var(--glass-stroke-base)] p-5">
+            <h2 className="font-semibold text-[var(--glass-text-primary)]">{t('storyStarter.recoveryTitle')}</h2>
+            <p className="mt-2 text-sm text-[var(--glass-text-secondary)]">{t('storyStarter.recoveryDescription')}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <button type="button" onClick={() => void handleCreate()} className="glass-btn-base glass-btn-primary px-4 py-2 text-sm">{t('storyStarter.resume')}</button>
+              <Link href={{ pathname: `/workspace/${recovery.launch.projectId}` }} className="text-sm text-[var(--glass-tone-info-fg)] underline">{t('storyStarter.openProject')}</Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <StoryStarter
+        disabled={createLoading || attachUploading || recovery !== null}
+        submitting={createLoading}
+        hasRecovery={recovery !== null}
+        inputValue={inputValue}
+        attachmentCount={attachments.length + pendingMediaFiles.length}
+        error={createError}
+        onStart={(message, title) => handleCreate(message, title)}
+      />
 
       {/* 最近项目 */}
       <section className="px-4 sm:px-6 lg:px-10 pb-8 max-w-[1400px] mx-auto w-full">

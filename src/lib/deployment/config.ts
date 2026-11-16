@@ -73,9 +73,13 @@ export function getDeploymentConfig(): DeploymentConfig {
     )
   }
   const mediaObjectDelivery = readMediaObjectDelivery(edition)
+  const providerCredentialMode = readProviderCredentialMode(edition)
+  if (!editionServer.projectConfiguration.userManagedModels && providerCredentialMode !== 'platform-key') {
+    throw new Error('DEPLOYMENT_REQUIRES_PLATFORM_KEYS')
+  }
   return {
     edition,
-    providerCredentialMode: readProviderCredentialMode(edition),
+    providerCredentialMode,
     mediaObjectDelivery,
     providerMediaInputTransport: readProviderMediaInputTransport(mediaObjectDelivery),
   }

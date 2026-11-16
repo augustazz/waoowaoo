@@ -361,7 +361,12 @@ export async function proxyCodexResponsesRequest(params: {
     }
     throw error
   }
-  const upstream = await resolveCodexModelGatewayUpstream(scope)
+  const upstream = await resolveCodexModelGatewayUpstream(
+    scope,
+    activeTurn.assistantModelKey
+      ? { frozenModelKey: activeTurn.assistantModelKey }
+      : undefined,
+  )
   const providerRequest = normalizeAndValidateBody({
     parsed: modelRequest.parsed,
     runtimeModelId: upstream.runtimeModelId,

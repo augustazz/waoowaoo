@@ -6,11 +6,10 @@ import { useTranslations } from 'next-intl'
 import Navbar from '@/components/Navbar'
 import ApiConfigTab from './components/ApiConfigTab'
 import AdminSettingsTab from './components/AdminSettingsTab'
+import AdminManagementTab from './components/AdminManagementTab'
 import ProfileSidebar, { type ProfileSectionItem } from './components/ProfileSidebar'
 import type {
   ProfileBalanceSummary,
-  ProfileProjectCostDetail,
-  ProfileProjectCostSummary,
   ProfileTransactionItem,
 } from '@/lib/edition/contracts/client'
 import { BrandPageLoading } from '@/components/ui/BrandLoading'
@@ -23,7 +22,7 @@ import { useToast } from '@/contexts/ToastContext'
 import {
   AccountSecurityTab,
   PaidBetaCheckoutSuccessDialog,
-  ProfileBillingSection,
+  ProfileWalletSection,
   ProfileOverviewSection,
 } from '@/lib/edition/current/client'
 import {
@@ -36,21 +35,13 @@ import {
 } from '@/lib/user-time-zone'
 
 type DeploymentPayload = {
+  deployment?: { edition?: string }
   features?: PublicDeploymentFeatures
   billingMode?: string
 }
 
 type TransactionsPayload = {
   transactions?: ProfileTransactionItem[]
-}
-
-type ProjectCostsPayload = {
-  total?: number
-  byProject?: ProfileProjectCostSummary[]
-}
-
-type ProjectCostDetailsPayload = {
-  records?: ProfileProjectCostDetail[]
 }
 
 function isDeploymentPayload(value: unknown): value is DeploymentPayload {
@@ -62,14 +53,6 @@ function isBalancePayload(value: unknown): value is ProfileBalanceSummary {
 }
 
 function isTransactionsPayload(value: unknown): value is TransactionsPayload {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-function isProjectCostsPayload(value: unknown): value is ProjectCostsPayload {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-function isProjectCostDetailsPayload(value: unknown): value is ProjectCostDetailsPayload {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -88,7 +71,9 @@ function isProfileSectionEnabled(
   section: ProfileSection,
   features: PublicDeploymentFeatures,
   isAdmin: boolean | null,
+  isCommercial: boolean,
 ): boolean {
+  if (section === 'admin') return isCommercial && isAdmin === true
   if (section === 'system') return isAdmin !== false
   if (section === 'security') return features.showAccountSecurity
   if (section === 'apiConfig') return features.showApiConfig
@@ -110,15 +95,14 @@ function ProfilePageContent() {
 
   const [deploymentFeatures, setDeploymentFeatures] = useState<PublicDeploymentFeatures | null>(null)
   const [deploymentLoadFailed, setDeploymentLoadFailed] = useState(false)
+  const [isCommercial, setIsCommercial] = useState(false)
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null)
   const [balance, setBalance] = useState<ProfileBalanceSummary | null>(null)
   const [transactions, setTransactions] = useState<ProfileTransactionItem[]>([])
-  const [projectCosts, setProjectCosts] = useState<ProfileProjectCostSummary[]>([])
-  const [totalProjectCost, setTotalProjectCost] = useState(0)
   const [userTimeZone, setUserTimeZone] = useState(DEFAULT_USER_TIME_ZONE)
   const isSigningOutRef = useRef(false)
   const activeSection = deploymentFeatures
-    && !isProfileSectionEnabled(urlSection, deploymentFeatures, isAdmin)
+    && !isProfileSectionEnabled(urlSection, deploymentFeatures, isAdmin, isCommercial)
     ? getDefaultProfileSection(deploymentFeatures, isAdmin)
     : urlSection
   const checkoutSucceeded = searchParams.get('payment') === 'success'
@@ -160,6 +144,7 @@ function ProfilePageContent() {
       const payload: unknown = await response.json()
       if (!canceled && isDeploymentPayload(payload) && isPublicDeploymentFeatures(payload.features)) {
         setDeploymentFeatures(payload.features)
+        setIsCommercial(payload.deployment?.edition === 'commercial')
         setDeploymentLoadFailed(false)
       } else if (!canceled) {
         setDeploymentLoadFailed(true)
@@ -179,7 +164,15 @@ function ProfilePageContent() {
     const loadAdminStatus = async () => {
       try {
         const response = await apiFetch('/api/admin/status')
-        if (!canceled) setIsAdmin(response.ok)
+        if (!response.ok) {
+          if (!canceled) setIsAdmin(false)
+          return
+        }
+        const payload: unknown = await response.json()
+        const isAdminPayload = !!payload
+          && typeof payload === 'object'
+          && (payload as { isAdmin?: unknown }).isAdmin === true
+        if (!canceled) setIsAdmin(isAdminPayload)
       } catch {
         if (!canceled) setIsAdmin(false)
       }
@@ -193,14 +186,14 @@ function ProfilePageContent() {
 
   useEffect(() => {
     if (!deploymentFeatures || isAdmin === null) return
-    if (isProfileSectionEnabled(urlSection, deploymentFeatures, isAdmin)) return
+    if (isProfileSectionEnabled(urlSection, deploymentFeatures, isAdmin, isCommercial)) return
 
     const nextSection = getDefaultProfileSection(deploymentFeatures, isAdmin)
     router.replace(
       { pathname: '/profile', query: { section: nextSection } },
       { scroll: false },
     )
-  }, [deploymentFeatures, isAdmin, router, urlSection])
+  }, [deploymentFeatures, isAdmin, isCommercial, router, urlSection])
 
   const loadBalance = useCallback(async () => {
     try {
@@ -228,50 +221,12 @@ function ProfilePageContent() {
     }
   }, [setTransactions, showError, t])
 
-  const loadProjectCosts = useCallback(async () => {
-    try {
-      const response = await apiFetch('/api/user/costs')
-      if (!response.ok) throw await readClientApiError(response)
-      const payload: unknown = await response.json()
-      if (
-        !isProjectCostsPayload(payload)
-        || typeof payload.total !== 'number'
-        || !Array.isArray(payload.byProject)
-      ) {
-        throw new Error('PROJECT_COSTS_RESPONSE_INVALID')
-      }
-      setTotalProjectCost(payload.total)
-      setProjectCosts(payload.byProject)
-    } catch (error) {
-      showError(error, t('projectCostsLoadFailed'))
-    }
-  }, [setProjectCosts, setTotalProjectCost, showError, t])
-
-  const loadProjectCostDetails = useCallback(async (
-    projectId: string,
-  ): Promise<readonly ProfileProjectCostDetail[]> => {
-    try {
-      const query = new URLSearchParams({ projectId, pageSize: '100' })
-      const response = await apiFetch(`/api/user/costs/details?${query.toString()}`)
-      if (!response.ok) throw await readClientApiError(response)
-      const payload: unknown = await response.json()
-      if (!isProjectCostDetailsPayload(payload) || !Array.isArray(payload.records)) {
-        throw new Error('PROJECT_COST_DETAILS_RESPONSE_INVALID')
-      }
-      return payload.records
-    } catch (error) {
-      showError(error, t('projectCostDetailsLoadFailed'))
-      return []
-    }
-  }, [showError, t])
-
   useEffect(() => {
     if (!session || deploymentFeatures?.showBilling !== true) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetch the authenticated billing snapshot and publish request errors through the shared toast.
     void loadBalance()
     void loadTransactions()
-    void loadProjectCosts()
-  }, [session, deploymentFeatures, loadBalance, loadTransactions, loadProjectCosts])
+  }, [session, deploymentFeatures, loadBalance, loadTransactions])
 
   const paymentStatus = searchParams.get('payment')
   const planStatus = searchParams.get('plan')
@@ -307,7 +262,10 @@ function ProfilePageContent() {
       ? [{ section: 'apiConfig' as const, icon: 'settingsHexAlt' as const, label: t('apiConfig') }]
       : []),
     ...(deploymentFeatures?.showBilling === true
-      ? [{ section: 'billing' as const, icon: 'receipt' as const, label: t('accountTransactions') }]
+      ? [{ section: 'wallet' as const, icon: 'receipt' as const, label: t('wallet') }]
+      : []),
+    ...(isCommercial && isAdmin === true
+      ? [{ section: 'admin' as const, icon: 'lock' as const, label: t('adminManagement') }]
       : []),
     ...(isAdmin === true
       ? [{ section: 'system' as const, icon: 'settingsHexAlt' as const, label: t('systemSettings') }]
@@ -368,6 +326,10 @@ function ProfilePageContent() {
               <div className="glass-surface-elevated flex min-h-64 items-center justify-center text-sm text-[var(--glass-text-secondary)]">
                 {tc('loading')}
               </div>
+            ) : activeSection === 'admin' && isCommercial && isAdmin === true ? (
+              <div className="glass-surface-elevated overflow-hidden">
+                <AdminManagementTab />
+              </div>
             ) : activeSection === 'overview' && showBilling ? (
               <ProfileOverviewSection
                 balance={balance}
@@ -375,20 +337,18 @@ function ProfilePageContent() {
                 timeZone={userTimeZone}
                 showUpgrade={showRecharge}
                 paymentNotice={paymentNotice}
-                onViewAllTransactions={() => handleSectionChange('billing')}
+                onViewAllTransactions={() => handleSectionChange('wallet')}
               />
-            ) : activeSection === 'billing' && showBilling ? (
-              <ProfileBillingSection
+            ) : activeSection === 'wallet' && showBilling ? (
+              <ProfileWalletSection
                 transactions={transactions}
-                projectCosts={projectCosts}
-                totalProjectCost={totalProjectCost}
+                balance={balance}
+                showRecharge={showRecharge}
+                paymentNotice={paymentNotice}
                 timeZone={userTimeZone}
-                currency={balance?.currency}
-                onLoadProjectDetails={loadProjectCostDetails}
                 onRefresh={() => {
                   void loadBalance()
                   void loadTransactions()
-                  void loadProjectCosts()
                 }}
               />
             ) : (

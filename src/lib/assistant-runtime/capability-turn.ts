@@ -28,6 +28,7 @@ export type AssistantRuntimeCapabilityTurn = {
   readonly executionOwnerId: string
   readonly attempt: number
   readonly contextJson: unknown
+  readonly assistantModelKey: string | null
 }
 
 type AssistantRuntimeCapabilityTurnCandidate = {
@@ -35,6 +36,7 @@ type AssistantRuntimeCapabilityTurnCandidate = {
   readonly requestId: string
   readonly executionOwnerId: string | null
   readonly contextJson: unknown
+  readonly assistantModelKey: string | null
   readonly threadId: string
   readonly runtimeTurnId: string | null
   readonly attempt: number
@@ -86,6 +88,7 @@ async function readCapabilityTurn(input: {
       requestId: true,
       executionOwnerId: true,
       contextJson: true,
+      assistantModelKey: true,
       threadId: true,
       runtimeTurnId: true,
       attempt: true,
@@ -126,6 +129,7 @@ function projectCapabilityTurn(
     executionOwnerId,
     attempt: turn.attempt,
     contextJson: turn.contextJson,
+    assistantModelKey: turn.assistantModelKey,
   }
 }
 

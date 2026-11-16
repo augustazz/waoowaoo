@@ -95,11 +95,11 @@ async function settleCompletedPayload(input: {
       userId: input.userId,
       action: 'assistant.run',
       usage: completed.usage,
-      exactRetailCredits: priceReportedOpenRouterUsage(completed.costUsd),
+      exactRetailAmount: priceReportedOpenRouterUsage(completed.costUsd),
       pricingSource: 'openrouter_reported_cost',
       metadata: { turnId: input.turnId },
     })
-    if (result.uncoveredMicrocredits > BigInt(0)) {
+    if (result.uncoveredMicrofen > BigInt(0)) {
       billingLogger.error({
         audit: true,
         action: 'alert.billing.llm_realtime_uncovered',
@@ -110,7 +110,7 @@ async function settleCompletedPayload(input: {
           turnId: input.turnId,
           modelKey: input.modelKey,
           usageId,
-          uncoveredMicrocredits: result.uncoveredMicrocredits.toString(),
+          uncoveredMicrofen: result.uncoveredMicrofen.toString(),
         },
       })
     }

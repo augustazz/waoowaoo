@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config'
 import { resolve } from 'node:path'
-import { readDeploymentEdition } from './src/lib/deployment/edition'
+import { editionImplementationPath, readDeploymentEdition } from './src/lib/deployment/edition'
 
 const deploymentEdition = readDeploymentEdition()
 
@@ -21,7 +21,7 @@ export default defineConfig({
       '@skills': resolve(__dirname, 'skills'),
       '@edition-implementation': resolve(
         __dirname,
-        deploymentEdition === 'cloud' ? 'ee/src/edition' : 'src/editions/self-hosted',
+        editionImplementationPath(deploymentEdition),
       ),
       ...(deploymentEdition === 'cloud' ? { '@ee': resolve(__dirname, 'ee/src') } : {}),
     },

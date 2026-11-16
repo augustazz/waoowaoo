@@ -11,6 +11,7 @@ import {
   buildBillingActionQuotePreviewFromQuote,
   type BillingActionQuotePreview,
 } from '@/lib/billing/action-quote-preview'
+import { formatLedgerAmount, isCnyLedger } from '@/lib/billing/display'
 import type { OperationPlanView } from '@/lib/operations/plan-contract'
 import { MarkdownTextPart } from './MarkdownTextPart'
 import { readProjectAssistantTextAttachmentsFromMetadata } from '@/lib/project-agent/text-attachments'
@@ -91,12 +92,20 @@ function buildAssistantBillingQuotePreview(params: {
   readonly t: AssistantAgentTranslator
 }): BillingActionQuotePreview | null {
   const { quote, actionLabel, t } = params
+  const cnyLedger = isCnyLedger()
   return buildBillingActionQuotePreviewFromQuote({
     quote,
-    withCredits: (values) =>
-      actionLabel
+    withCredits: (values) => {
+      if (cnyLedger) {
+        const amount = formatLedgerAmount(values.cost)
+        return actionLabel
+          ? t('cards.billingActionQuoteWithAmount', { action: actionLabel, amount })
+          : t('cards.billingQuoteWithAmount', { count: values.count, amount })
+      }
+      return actionLabel
         ? t('cards.billingActionQuoteWithCredits', { action: actionLabel, cost: values.cost })
-        : t('cards.billingQuoteWithCredits', values),
+        : t('cards.billingQuoteWithCredits', values)
+    },
     withoutCredits: (values) =>
       actionLabel
         ? t('cards.billingActionQuoteWithoutCredits', { action: actionLabel })

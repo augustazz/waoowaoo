@@ -5,6 +5,7 @@ import {
 } from '@/lib/ai-registry/pricing-resolution'
 import type { CapabilityValue } from '@/lib/ai-registry/types'
 import { resolveImageSizeFromGenerationOptions } from '@/lib/image-generation/runtime-options'
+import { catalogPriceToLedgerAmount } from './storage-unit'
 import { BillingOperationError } from './errors'
 
 export type ApiType = 'text' | 'image' | 'video' | 'music' | 'voice'
@@ -46,7 +47,7 @@ function resolveDurationSeconds(metadata?: BillingMetadata): number | null {
 
 function roundCredits(value: number): number {
   if (!Number.isFinite(value)) return 0
-  return Math.round(Math.max(0, value) * 1_000_000) / 1_000_000
+  return Math.round(catalogPriceToLedgerAmount(Math.max(0, value)) * 1_000_000) / 1_000_000
 }
 
 function toCapabilitySelections(metadata?: BillingMetadata): Record<string, CapabilityValue> {

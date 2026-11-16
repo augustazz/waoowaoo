@@ -18,6 +18,10 @@ export interface DeploymentFeatures {
   showWechatOfficialAuth: boolean
   enablePhoneAuth: boolean
   enablePasswordAuth: boolean
+  /** Commercial can close public registration entirely. */
+  registrationEnabled: boolean
+  /** Commercial invite-only registration; the form must collect an invite code. */
+  requiresRegistrationInvite: boolean
   passwordAuthIdentity: PasswordAuthIdentity
   showDownloadLogs: boolean
   showUpdateCheck: boolean

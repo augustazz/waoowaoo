@@ -17,6 +17,8 @@ const BOOLEAN_DEPLOYMENT_FEATURE_KEYS = [
   'showWechatOfficialAuth',
   'enablePhoneAuth',
   'enablePasswordAuth',
+  'registrationEnabled',
+  'requiresRegistrationInvite',
   'showDownloadLogs',
   'showUpdateCheck',
   'showBetaBadge',

@@ -10,6 +10,10 @@ export type EditionRequestHandler<TParams extends EditionRouteParams = EditionRo
 ) => Promise<Response>
 
 export interface EditionRouteHandlersContract {
+  readonly walletRedeemPost: EditionRequestHandler
+  readonly paymentsOrderPost: EditionRequestHandler
+  readonly paymentsOrderGet: EditionRequestHandler<{ orderId: string }>
+  readonly paymentsWechatWebhookPost: EditionRequestHandler
   readonly publicBetaWaitlistPost: EditionRequestHandler
   readonly announcementsGet: EditionRequestHandler
   readonly announcementAcknowledgePost: EditionRequestHandler<{ announcementId: string }>

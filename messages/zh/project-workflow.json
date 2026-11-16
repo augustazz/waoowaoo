@@ -68,6 +68,7 @@
         "taskCount": "{count} 个生成任务",
         "priceHidden": "价格不可见",
         "priceCredits": "最高 {cost} 积分",
+        "priceAmount": "最高 {amount}",
         "destructiveBody": "将从当前项目目录中删除“{target}”。资源采用软删除，可通过系统恢复能力找回。",
         "destructiveBodyMany": "将从当前项目目录中删除 {count} 个资源：{names}。资源采用软删除，可用撤销（⌘Z）找回。"
       },

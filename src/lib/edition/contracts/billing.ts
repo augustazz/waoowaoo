@@ -7,16 +7,18 @@ export interface RealtimeLlmSettlementInput {
   readonly userId: string
   readonly action: string
   readonly usage: LlmUsageFact
-  readonly exactRetailCredits: number
+  /** Commercial uses exact fen, including sub-fen fractions before cumulative settlement. */
+  readonly exactRetailAmount: number
   readonly pricingSource: 'openrouter_reported_cost' | 'catalog_usage'
   readonly metadata?: Record<string, unknown>
 }
 
 export interface RealtimeLlmSettlementResult {
   readonly status: 'settled' | 'already_settled' | 'ignored'
-  readonly exactRetailCredits: number
-  readonly chargedCredits: number
-  readonly uncoveredMicrocredits: bigint
+  /** Commercial uses exact fen, including sub-fen fractions before cumulative settlement. */
+  readonly exactRetailAmount: number
+  readonly chargedAmount: number
+  readonly uncoveredMicrofen: bigint
 }
 
 export interface EditionBillingContract {

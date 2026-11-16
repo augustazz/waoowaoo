@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { DeploymentEdition } from '../../src/lib/deployment/edition'
+import { editionImplementationPath, type DeploymentEdition } from '../../src/lib/deployment/edition'
 
 export function createEditionCompilerConfigs(
   projectRoot: string,
@@ -11,7 +11,7 @@ export function createEditionCompilerConfigs(
     baseUrl: rootPath,
     paths: {
       '@/*': ['src/*'],
-      '@edition-implementation/*': [edition === 'cloud' ? 'ee/src/edition/*' : 'src/editions/self-hosted/*'],
+      '@edition-implementation/*': [`${editionImplementationPath(edition)}/*`],
       ...(edition === 'cloud' ? { '@ee/*': ['ee/src/*'] } : {}),
     },
   }

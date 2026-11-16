@@ -18,6 +18,7 @@ export default function SelfHostedAuthEntryCard({ features }: AuthEntryCardProps
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -26,6 +27,7 @@ export default function SelfHostedAuthEntryCard({ features }: AuthEntryCardProps
     setAuthMode(mode)
     setPassword('')
     setPasswordConfirmation('')
+    setInviteCode('')
     setError('')
   }
 
@@ -44,6 +46,10 @@ export default function SelfHostedAuthEntryCard({ features }: AuthEntryCardProps
       setError(t('passwordMismatch'))
       return
     }
+    if (authMode === 'register' && features.requiresRegistrationInvite && !inviteCode.trim()) {
+      setError(t('inviteCodeRequired'))
+      return
+    }
 
     setPending(true)
     setError('')
@@ -52,6 +58,9 @@ export default function SelfHostedAuthEntryCard({ features }: AuthEntryCardProps
         identity,
         password,
         mode: authMode,
+        ...(authMode === 'register' && features.requiresRegistrationInvite
+          ? { inviteCode: inviteCode.trim() }
+          : {}),
         redirect: false,
       })
       if (result?.error === 'RateLimited') {
@@ -89,23 +98,25 @@ export default function SelfHostedAuthEntryCard({ features }: AuthEntryCardProps
             </p>
           </header>
 
-          <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label={t('authMode')}>
-            {(['login', 'register'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                role="tab"
-                aria-selected={authMode === mode}
-                disabled={pending}
-                onClick={() => changeMode(mode)}
-                className={`h-10 rounded-lg text-sm font-medium transition ${authMode === mode
-                  ? 'bg-white text-slate-950 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'}`}
-              >
-                {t(mode === 'login' ? 'loginTab' : 'registerTab')}
-              </button>
-            ))}
-          </div>
+          {features.registrationEnabled ? (
+            <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label={t('authMode')}>
+              {(['login', 'register'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={authMode === mode}
+                  disabled={pending}
+                  onClick={() => changeMode(mode)}
+                  className={`h-10 rounded-lg text-sm font-medium transition ${authMode === mode
+                    ? 'bg-white text-slate-950 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  {t(mode === 'login' ? 'loginTab' : 'registerTab')}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <form onSubmit={submit} className="space-y-4">
             <div>
@@ -124,6 +135,25 @@ export default function SelfHostedAuthEntryCard({ features }: AuthEntryCardProps
                 className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-black outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
               />
             </div>
+            {authMode === 'register' && features.requiresRegistrationInvite ? (
+              <div>
+                <label htmlFor="inviteCode" className="mb-2 block text-[13px] font-medium text-slate-700">
+                  {t('inviteCode')}
+                </label>
+                <input
+                  id="inviteCode"
+                  name="inviteCode"
+                  type="text"
+                  autoComplete="off"
+                  value={inviteCode}
+                  onChange={(event) => setInviteCode(event.target.value)}
+                  disabled={pending}
+                  required
+                  className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-black outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                  placeholder={t('inviteCodePlaceholder')}
+                />
+              </div>
+            ) : null}
             <div>
               <label htmlFor="password" className="mb-2 block text-[13px] font-medium text-slate-700">
                 {t('password')}

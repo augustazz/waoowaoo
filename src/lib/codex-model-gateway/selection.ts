@@ -1,9 +1,8 @@
-import { findBuiltinCapabilities } from '@/lib/ai-registry/capabilities-catalog'
-import { ensureAiCatalogsRegistered } from '@/lib/ai-exec/catalog-bootstrap'
 import { resolveLlmRuntimeModel } from '@/lib/ai-exec/llm-runtime'
 import { getUserModelConfig } from '@/lib/config-service'
-import { getProviderConfig } from '@/lib/user-api/runtime-config'
+import { getProviderConfig, resolveFrozenModelSelection } from '@/lib/user-api/runtime-config'
 import { resolveAiProviderManifest } from '@/lib/ai-providers/manifests'
+import { resolveAssistantModelAvailability } from '@/lib/platform-models/assistant-availability'
 import { verifyWaoRuntimeToken } from '@/lib/wao-mcp/runtime-token'
 import {
   CODEX_MODEL_GATEWAY_ASSISTANT_ID,
@@ -74,9 +73,13 @@ function buildRuntimeGatewayBaseUrl(runtimeReachableWaoBaseUrl: string): string 
   return parsed.toString().replace(/\/$/u, '')
 }
 
-async function resolveSelectedAssistantModel(scope: CodexModelGatewayScope) {
-  const config = await getUserModelConfig(scope.userId)
-  const modelKey = config.assistantModel?.trim() || ''
+async function resolveSelectedAssistantModel(
+  scope: CodexModelGatewayScope,
+  options?: { readonly modelKey?: string; readonly allowDisabledModel?: boolean },
+) {
+  const modelKey = options?.modelKey
+    ?? (await getUserModelConfig(scope.userId)).assistantModel?.trim()
+    ?? ''
   if (!modelKey) {
     throw new CodexModelGatewayError(
       'ASSISTANT_MODEL_NOT_CONFIGURED',
@@ -84,25 +87,36 @@ async function resolveSelectedAssistantModel(scope: CodexModelGatewayScope) {
     )
   }
 
-  let selection: Awaited<ReturnType<typeof resolveLlmRuntimeModel>>
+  const availability = await resolveAssistantModelAvailability({
+    modelKey,
+    userId: scope.userId,
+    requireEnabled: !options?.allowDisabledModel,
+  })
+  if (!availability.usable) {
+    if (availability.reason === 'PROVIDER_RESPONSES_UNSUPPORTED') {
+      throw new CodexModelGatewayError('PROVIDER_RESPONSES_UNSUPPORTED', 422)
+    }
+    if (
+      availability.reason === 'PROVIDER_CREDENTIALS_UNAVAILABLE'
+      || availability.reason === 'PROVIDER_BASE_URL_INVALID'
+    ) {
+      throw new CodexModelGatewayError('PROVIDER_CONFIG_UNAVAILABLE', 503)
+    }
+    throw new CodexModelGatewayError('ASSISTANT_MODEL_UNSUPPORTED', 422)
+  }
+
+  let selection: { readonly provider: string; readonly modelId: string; readonly modelKey: string }
   try {
-    selection = await resolveLlmRuntimeModel(scope.userId, modelKey)
+    if (options?.allowDisabledModel) {
+      const frozen = resolveFrozenModelSelection(modelKey, 'llm')
+      selection = { provider: frozen.provider, modelId: frozen.modelId, modelKey: frozen.modelKey }
+    } else {
+      selection = await resolveLlmRuntimeModel(scope.userId, modelKey)
+    }
   } catch {
     throw new CodexModelGatewayError('ASSISTANT_MODEL_UNSUPPORTED', 422)
   }
   const manifest = resolveAiProviderManifest(selection.provider)
-  ensureAiCatalogsRegistered()
-  const codexRuntimeWireApi = findBuiltinCapabilities(
-    'llm',
-    selection.provider,
-    selection.modelId,
-  )?.llm?.codexRuntimeWireApi ?? manifest.customLlm?.codexRuntimeWireApi
-  if (codexRuntimeWireApi !== 'responses') {
-    throw new CodexModelGatewayError(
-      'PROVIDER_RESPONSES_UNSUPPORTED',
-      422,
-    )
-  }
 
   let providerConfig: Awaited<ReturnType<typeof getProviderConfig>>
   try {
@@ -131,6 +145,7 @@ async function resolveSelectedAssistantModel(scope: CodexModelGatewayScope) {
 
 export async function resolveCodexModelGatewayUpstream(
   scopeValue: CodexModelGatewayScope,
+  options?: { readonly frozenModelKey?: string },
 ): Promise<{
   readonly runtimeModelId: string
   readonly providerKey: string
@@ -141,7 +156,10 @@ export async function resolveCodexModelGatewayUpstream(
   readonly providerProxyUrl?: string
 }> {
   const scope = normalizeCodexModelGatewayScope(scopeValue)
-  const resolved = await resolveSelectedAssistantModel(scope)
+  const frozenModelKey = options?.frozenModelKey?.trim()
+  const resolved = await resolveSelectedAssistantModel(scope, frozenModelKey
+    ? { modelKey: frozenModelKey, allowDisabledModel: true }
+    : undefined)
   return {
     runtimeModelId: resolved.selection.modelId,
     providerKey: resolved.providerKey,

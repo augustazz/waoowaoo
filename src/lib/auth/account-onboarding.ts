@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client'
+import { assertRegistrationAllowed } from '@/lib/auth/registration-policy'
 import { editionBilling } from '@/lib/edition/current/billing'
 
 export interface AuthAccountIdentityInput {
@@ -14,6 +15,10 @@ export interface CreateAuthUserInput {
   emailVerified?: Date | null
   image?: string | null
   account?: AuthAccountIdentityInput
+  /** Commercial invite registration; never persisted or logged. */
+  registrationInviteCode?: string
+  /** Internal/admin bootstrap only. Public registration must not set this. */
+  allowClosedRegistration?: boolean
 }
 
 export interface CreatedAuthUser {
@@ -31,6 +36,12 @@ export async function createAuthUser(
   tx: AuthOnboardingTx,
   input: CreateAuthUserInput,
 ): Promise<CreatedAuthUser> {
+  if (!input.allowClosedRegistration) {
+    // This is the single creation choke point for password, OAuth and phone
+    // onboarding, so commercial invite policy cannot be bypassed by adding a
+    // new provider later.
+    assertRegistrationAllowed(input.registrationInviteCode)
+  }
   const user = await tx.user.create({
     data: {
       name: input.name,

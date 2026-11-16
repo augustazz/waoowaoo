@@ -1,15 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { readDeploymentEdition } from '../../src/lib/deployment/edition'
+import { editionImplementationPath, readDeploymentEdition } from '../../src/lib/deployment/edition'
 import { createEditionCompilerConfigs } from './compiler-config'
 
 async function main(): Promise<void> {
   const projectRoot = process.cwd()
   const outputDirectory = path.join(projectRoot, '.generated', 'edition')
   const edition = readDeploymentEdition()
-  const implementationPath = edition === 'cloud'
-    ? 'ee/src/edition/*'
-    : 'src/editions/self-hosted/*'
+  const implementationPath = `${editionImplementationPath(edition)}/*`
 
   const compilerConfigs = createEditionCompilerConfigs(projectRoot, outputDirectory, edition)
 

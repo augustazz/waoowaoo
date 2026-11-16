@@ -14,5 +14,99 @@
     "minutesAgo": "{n}分钟前",
     "hoursAgo": "{n}小时前",
     "daysAgo": "{n}天前"
+  },
+  "storyStarter": {
+    "title": "从一个故事开始",
+    "coverAlt": "《{title}》故事封面",
+    "subtitle": "人物和情节已经备好，选一个就能动笔。",
+    "start": "用这个故事开始",
+    "edit": "修改设定",
+    "starting": "正在开始…",
+    "close": "关闭",
+    "cancel": "取消",
+    "hint": "将按预设创作并保存首集剧本，可继续修改。",
+    "episode": "首集 · {duration}",
+    "detailsTitle": "把这个故事变成你的",
+    "detailsDescription": "直接使用这些设定，或改一改再开始。",
+    "characters": "人物",
+    "name": "姓名",
+    "identity": "身份",
+    "personality": "性格",
+    "motivation": "想要什么",
+    "relationships": "人物关系",
+    "story": "故事设定",
+    "setting": "故事背景",
+    "tone": "基调",
+    "duration": "首集时长",
+    "conflict": "核心冲突",
+    "opening": "开场事件",
+    "beats": "情节发展",
+    "beat": "情节 {n}",
+    "episodeEnding": "首集落点",
+    "endingDirection": "主线结局方向",
+    "additionalRequirements": "附加创作要求",
+    "additionalPlaceholder": "比如：对白更轻松，主角更果断……",
+    "attachmentsIncluded": "已带入首页的 {count} 个附件。",
+    "recoveryTitle": "项目已创建，创作尚未开始",
+    "recoveryDescription": "你的设定已保留。继续时会使用刚才的项目，无需重新创建；请保持此页面打开。",
+    "resume": "继续这个项目",
+    "openProject": "打开已创建的项目",
+    "instruction": "我已选择并确认下面的故事方向。请使用中文，按这些设定直接创作并保存首集剧本。人物动机、关系、核心冲突、首集落点和主线结局方向已确定，无需重新让我选择故事方向；未指定细节可合理补足。附加创作要求中若有明确修改，以我的修改为准。先完成并保存剧本，后续图片、音频和视频制作由我另行发起。",
+    "preset": {
+      "title": "会预告失误的手机",
+      "logline": "外卖员捡到一部能预告十分钟后失误的手机，却发现每次纠正，都要付出新的代价。",
+      "genre": "都市奇幻",
+      "tone": "紧张中带一点温暖，以人物选择推动悬念",
+      "targetDuration": "60–90 秒",
+      "setting": "当代城市，一个雨夜。主要场景是街边修理摊、外卖员行驶的小巷和独居老人的门口。",
+      "characters": [
+        {
+          "id": "courier",
+          "name": "陈越",
+          "identity": "年轻外卖员",
+          "personality": "嘴硬心软，习惯把困难自己扛",
+          "motivation": "保住工作和这个月的房租，也不愿放着求助的人不管"
+        },
+        {
+          "id": "repairer",
+          "name": "林岚",
+          "identity": "经营街边修理摊的维修师",
+          "personality": "冷静寡言，知道一些手机的秘密",
+          "motivation": "找到手机的新持有者，阻止对方重蹈自己曾经的错误"
+        },
+        {
+          "id": "customer",
+          "name": "周伯",
+          "identity": "经常点同一份粥的独居老人",
+          "personality": "固执，不愿给别人添麻烦",
+          "motivation": "维持独立生活，不让旁人知道自己的身体正在变差"
+        }
+      ],
+      "relationships": [
+        {
+          "from": "courier",
+          "to": "customer",
+          "description": "熟悉的送餐员与老顾客；一次次短暂照面建立了信任"
+        },
+        {
+          "from": "courier",
+          "to": "repairer",
+          "description": "手机将两人联系起来；一方急于用它避错，另一方知道代价却尚未说清"
+        }
+      ],
+      "centralConflict": "主角依靠手机避免一次送错订单，却因此错过发现老人突发身体不适的时机；保住收入与及时救人发生冲突。手机只能提示局部失误，不能保证改变后的结果更好。",
+      "opening": "雨中的手机亮起提示：十分钟后，你会后悔把这份粥送上楼。主角正站在熟悉的老顾客楼下。",
+      "beats": [
+        "主角按提示取消上楼，改走另一条路线，以为避开了一次失误。",
+        "老人打来的电话只有碰撞声，随后断线；主角发现自己也许错过了求助。",
+        "新的送餐催促响起。主角放弃保住准时率，折返拍门，同时拨打急救电话。"
+      ],
+      "episodeEnding": "主角终于听见门内微弱的回应，愿意承担超时损失；手机却收到维修师发来的消息：你改掉的，只是第一件事。以救援已启动的暖意与规则未明的悬念收尾。",
+      "endingDirection": "后续主角与维修师查清：预告来自上一位持有者留下的失败选择，并非完整未来。最终主角放弃追求零失误，主动承担选择的代价；老人获救，两人共同终止依赖预告的循环。首集只埋下这一主线，不提前揭示全部真相。"
+    },
+    "storyTitle": "故事标题",
+    "logline": "一句话故事",
+    "genre": "题材",
+    "source": "所选故事卡"
   }
 }

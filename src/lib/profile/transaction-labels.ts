@@ -1,4 +1,5 @@
 export type ProfileTransactionKindTranslationKey =
+  | 'transactionKinds.redemption'
   | 'transactionKinds.consume'
   | 'transactionKinds.recharge'
   | 'transactionKinds.freeze'
@@ -16,6 +17,7 @@ export type ProfileTransactionKindTranslationKey =
  */
 export function getProfileTransactionKindTranslationKey(type: string): ProfileTransactionKindTranslationKey {
   if (type === 'consume' || type === 'shadow_consume') return 'transactionKinds.consume'
+  if (type === 'redemption') return 'transactionKinds.redemption'
   if (type === 'freeze') return 'transactionKinds.freeze'
   if (type === 'refund') return 'transactionKinds.refund'
   if (type === 'plan_purchase') return 'transactionKinds.planPurchase'

@@ -1,3 +1,4 @@
+import { formatLedgerAmount } from '@/lib/billing/display'
 import type { BillingQuoteView, OperationPlanView } from '@/lib/operations/plan-contract'
 
 export interface BillingActionQuotePreview {
@@ -9,7 +10,7 @@ export interface BillingActionQuotePreview {
 
 export function formatBillingActionCost(value: number): string {
   if (!Number.isFinite(value)) return ''
-  return String(value)
+  return formatLedgerAmount(value)
 }
 
 export function buildBillingActionQuotePreview(params: {

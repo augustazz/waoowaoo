@@ -134,6 +134,7 @@ async function startFollowUpAdmissionServer(): Promise<FollowUpAdmissionServer> 
       const admission = await admitAssistantRuntimeTaskFollowUp({
         batchId: input.batchId,
         expected: loaded.followUp,
+        assistantModelKey: 'test::assistant-model',
       })
       writeJson(response, 200, {
         ok: true,

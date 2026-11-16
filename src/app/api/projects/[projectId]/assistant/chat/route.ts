@@ -235,6 +235,15 @@ export const POST = apiHandler(async (
     })
     return NextResponse.json(receipt, { status: 202 })
   } catch (error) {
+    logger.error({
+      action: 'assistant.message.submit_failed',
+      message: 'assistant message submission failed',
+      error: error instanceof Error ? {
+        name: error.name,
+        message: error.message,
+        stack: error.stack,
+      } : { message: String(error) },
+    })
     throw mapProjectAgentCommandError(error)
   }
 })

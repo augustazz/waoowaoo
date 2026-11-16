@@ -26,6 +26,14 @@ type UploadHomeMediaAttachment = (params: {
   readonly file: File
 }) => Promise<ProjectAssistantMediaAttachment>
 
+export interface HomeQuickStartRecovery {
+  readonly launch: CreateHomeProjectLaunchResult
+  readonly message: string
+  readonly attachments: readonly ProjectAssistantTextAttachment[]
+  readonly mediaFiles: readonly File[]
+  readonly uploadedMedia: readonly ProjectAssistantMediaAttachment[]
+}
+
 export interface SubmitHomeQuickStartLaunchParams {
   readonly inputValue: string
   readonly videoRatio: ProjectVideoRatio
@@ -38,6 +46,8 @@ export interface SubmitHomeQuickStartLaunchParams {
   readonly setError: (message: string | null) => void
   readonly navigate: (target: HomeWorkspaceLaunchTarget) => void
   readonly resolveErrorMessage: (error: unknown) => string
+  readonly recovery?: HomeQuickStartRecovery | null
+  readonly onRecoveryChange: (recovery: HomeQuickStartRecovery | null) => void
   readonly createProjectLaunch?: CreateHomeProjectLaunch
   readonly writeAutoStartMessage?: WriteHomeAssistantAutoStartMessage
   readonly uploadMediaAttachment?: UploadHomeMediaAttachment
@@ -55,20 +65,22 @@ export async function submitHomeQuickStartLaunch({
   setError,
   navigate,
   resolveErrorMessage,
+  recovery,
+  onRecoveryChange,
   createProjectLaunch = createHomeProjectLaunch,
   writeAutoStartMessage = writeHomeAssistantAutoStartDraft,
   uploadMediaAttachment = uploadProjectAssistantMediaAttachment,
 }: SubmitHomeQuickStartLaunchParams): Promise<void> {
-  const storyText = inputValue.trim()
-  const draftAttachments = attachments ?? []
-  const draftMediaFiles = mediaFiles ?? []
+  const storyText = recovery?.message ?? inputValue.trim()
+  const draftAttachments = recovery?.attachments ?? attachments ?? []
+  const draftMediaFiles = recovery?.mediaFiles ?? mediaFiles ?? []
   if ((!storyText && draftAttachments.length === 0 && draftMediaFiles.length === 0) || isSubmitting) return
 
   setError(null)
   setSubmitting(true)
 
   try {
-    const result = await createProjectLaunch({
+    const result = recovery?.launch ?? await createProjectLaunch({
       apiFetch,
       projectName,
       storyText,
@@ -80,12 +92,22 @@ export async function submitHomeQuickStartLaunch({
 
     // Media picked on Home is held as raw files until now: uploads are
     // project-scoped, so they can only materialize once the project exists.
-    const mediaAttachments: ProjectAssistantMediaAttachment[] = []
-    for (const file of draftMediaFiles) {
+    const mediaAttachments = [...(recovery?.uploadedMedia ?? [])]
+    const checkpoint = () => onRecoveryChange({
+      launch: result,
+      message: storyText,
+      attachments: draftAttachments,
+      mediaFiles: draftMediaFiles,
+      uploadedMedia: [...mediaAttachments],
+    })
+    // Remember the created project before any subsequent step can fail.
+    checkpoint()
+    for (const file of draftMediaFiles.slice(mediaAttachments.length)) {
       mediaAttachments.push(await uploadMediaAttachment({
         projectId: result.projectId,
         file,
       }))
+      checkpoint()
     }
 
     writeAutoStartMessage({

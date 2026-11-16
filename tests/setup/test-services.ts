@@ -287,6 +287,15 @@ export function pushTestSchema(scope?: TestServiceScope): TestServiceEndpoints {
     env: process.env,
     stdio: 'inherit',
   })
+  // `db push` creates the schema but not the one-time unit marker. Commercial
+  // ledger writers fail closed without it, so seed the same ready state a
+  // fresh converted database has. Individual migration probes may still set
+  // LEGACY_CREDITS inside their rolled-back transaction.
+  execFileSync('npx', ['prisma', 'db', 'execute', '--stdin', '--schema', 'prisma/schema.prisma'], {
+    cwd: process.cwd(),
+    env: process.env,
+    input: "INSERT INTO billing_storage_versions (id, unit) VALUES ('commercial', 'CNY_FEN') ON DUPLICATE KEY UPDATE unit = VALUES(unit);",
+  })
   return endpoints
 }
 

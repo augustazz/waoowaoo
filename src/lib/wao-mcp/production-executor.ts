@@ -3,6 +3,7 @@ import { ApiError } from '@/lib/api-errors'
 import { createScopedLogger } from '@/lib/logging/core'
 import { normalizeOperationExecutionToolError } from '@/lib/adapters/operation-error-normalizer'
 import { formatBillingActionCost } from '@/lib/billing/action-quote-preview'
+import { isCnyLedger } from '@/lib/billing/display'
 import {
   canonicalJson,
   hashCanonicalJson,
@@ -280,13 +281,16 @@ function approvalElicitation(params: {
           && typeof quote.totalMaxFrozenCost === 'number'
           ? formatBillingActionCost(quote.totalMaxFrozenCost)
           : null
+        const costLabel = cost
+          ? (isCnyLedger() ? cost : `${cost}${locale === 'en' ? ' credits' : ' 积分'}`)
+          : null
         if (locale === 'en') {
-          return cost
-            ? `${String(params.plan.taskCount)} tasks (${String(quote.mediaTaskCount)} media), maximum ${cost} credits`
+          return costLabel
+            ? `${String(params.plan.taskCount)} tasks (${String(quote.mediaTaskCount)} media), maximum ${costLabel}`
             : `${String(params.plan.taskCount)} tasks (${String(quote.mediaTaskCount)} media)`
         }
-        return cost
-          ? `${String(params.plan.taskCount)} 个任务（${String(quote.mediaTaskCount)} 个媒体任务），最高 ${cost} 积分`
+        return costLabel
+          ? `${String(params.plan.taskCount)} 个任务（${String(quote.mediaTaskCount)} 个媒体任务），最高 ${costLabel}`
           : `${String(params.plan.taskCount)} 个任务（${String(quote.mediaTaskCount)} 个媒体任务）`
       })()
     : null

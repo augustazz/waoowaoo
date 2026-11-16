@@ -1,4 +1,4 @@
-export const PROFILE_SECTIONS = ['overview', 'security', 'apiConfig', 'billing', 'system'] as const
+export const PROFILE_SECTIONS = ['overview', 'security', 'apiConfig', 'wallet', 'system', 'admin'] as const
 
 export type ProfileSection = typeof PROFILE_SECTIONS[number]
 
@@ -9,6 +9,8 @@ export function isProfileSection(value: string): value is ProfileSection {
 }
 
 export function readProfileSectionParam(value: string | null): ProfileSection {
+  if (value === 'billing') return 'wallet'
+
   if (value === null) {
     return DEFAULT_PROFILE_SECTION
   }

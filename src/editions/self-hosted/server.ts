@@ -16,6 +16,8 @@ const SELF_HOSTED_DEPLOYMENT_FEATURES = {
   showWechatOfficialAuth: false,
   enablePhoneAuth: false,
   enablePasswordAuth: true,
+  registrationEnabled: true,
+  requiresRegistrationInvite: false,
   passwordAuthIdentity: 'username',
   showDownloadLogs: false,
   showUpdateCheck: true,

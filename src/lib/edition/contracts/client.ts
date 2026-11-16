@@ -13,6 +13,8 @@ export interface AuthEntryCardProps {
     PublicDeploymentFeatures,
     | 'enablePhoneAuth'
     | 'enablePasswordAuth'
+    | 'registrationEnabled'
+    | 'requiresRegistrationInvite'
     | 'passwordAuthIdentity'
     | 'showGoogleOAuth'
     | 'showWechatOfficialAuth'
@@ -33,8 +35,10 @@ export interface AccountSecurityTabProps {
 export interface ProfileTransactionItem {
   readonly id: string
   readonly type: string
-  readonly amount: number
-  readonly balanceAfter: number
+  readonly amount?: number
+  readonly balanceAfter?: number
+  readonly amountFen?: number
+  readonly balanceAfterFen?: number
   readonly description?: string | null
   readonly action?: string | null
   readonly projectName?: string | null
@@ -67,6 +71,11 @@ export interface ProfileProjectCostDetail {
 }
 
 export interface ProfileBalanceSummary {
+  readonly balanceFen?: number
+  readonly frozenFen?: number
+  readonly totalSpentFen?: number
+  readonly prepaidMicrofen?: string
+  readonly outstandingMicrofen?: string
   readonly currency?: string
   readonly balance?: number
   readonly rechargeCredits?: number
@@ -104,7 +113,17 @@ export interface ProfileBillingSectionProps {
   ) => Promise<readonly ProfileProjectCostDetail[]>
 }
 
+export interface ProfileWalletSectionProps {
+  readonly balance: ProfileBalanceSummary | null
+  readonly transactions: readonly ProfileTransactionItem[]
+  readonly timeZone: string
+  readonly showRecharge: boolean
+  readonly paymentNotice: string | null
+  readonly onRefresh: () => void
+}
+
 export interface EditionClientContract {
+  readonly ProfileWalletSection: ComponentType<ProfileWalletSectionProps>
   readonly ApiConfigConcurrency: ComponentType<ApiConfigConcurrencyProps> | null
   readonly WorkspaceAnnouncementHost: ComponentType
   readonly AuthEntryCard: ComponentType<AuthEntryCardProps>

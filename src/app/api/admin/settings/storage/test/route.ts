@@ -29,7 +29,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
     throw new ApiError('INVALID_PARAMS', {
       code: 'STORAGE_SETTINGS_TEST_FAILED',
       message,
-    })
+    }, { cause: error })
   }
 
   return NextResponse.json({ success: true })

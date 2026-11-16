@@ -21,7 +21,7 @@ import { findBuiltinCapabilities, resolveGenerationOptionsForModel } from '@/lib
 import { ensureAiCatalogsRegistered } from '@/lib/ai-exec/catalog-bootstrap'
 import { getDeploymentConfig, isPlatformProviderCredentialMode } from '@/lib/deployment/config'
 import { getDeploymentFeatures } from '@/lib/deployment/features'
-import { getPlatformAssistantModelKey } from '@/lib/platform-models/catalog'
+import { resolveUserAssistantModel } from '@/lib/platform-models/user-model-policy'
 import { editionAi } from '@/lib/edition/current/ai'
 import { parseStoredCapabilitySelections } from '@/lib/user-api/api-config-capability-defaults'
 import {
@@ -151,7 +151,7 @@ export async function getUserModelConfig(userId: string): Promise<UserModelConfi
   const deployment = getDeploymentConfig()
   if (isPlatformProviderCredentialMode(deployment)) {
     return {
-      assistantModel: getPlatformAssistantModelKey(),
+      assistantModel: (await resolveUserAssistantModel(userId)).modelKey,
       capabilityDefaults: editionAi.readFixedParameters(),
     }
   }

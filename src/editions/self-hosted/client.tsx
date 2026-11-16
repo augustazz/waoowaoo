@@ -31,4 +31,5 @@ export const editionClient = {
   AccountSecurityTab,
   ProfileOverviewSection,
   ProfileBillingSection,
+  ProfileWalletSection: ProfileBillingSection,
 } satisfies EditionClientContract

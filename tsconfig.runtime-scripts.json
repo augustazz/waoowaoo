@@ -2,6 +2,9 @@
   "extends": "./tsconfig.json",
   "include": [
     "src/types/next-auth.d.ts",
+    "scripts/commerce-worker.ts",
+    "scripts/commerce-create-codes.ts",
+    "scripts/commerce-migrate-money.ts",
     "scripts/billing-cleanup-pending-freezes.ts",
     "scripts/billing-reconcile-ledger.ts",
     "scripts/bplus-cutover-preflight.ts",

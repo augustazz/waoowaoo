@@ -59,6 +59,7 @@ import {
   persistAssistantRuntimeMessageSnapshot,
   readAssistantRuntimeActiveTurn,
   hashAssistantRuntimeSubmitCommand,
+  hasAssistantRuntimeActiveTurn,
   readAssistantRuntimeMessageReplay,
   replaceAssistantRuntimePlan,
   resolveAssistantRuntimeMessageTarget,
@@ -241,6 +242,12 @@ export class AssistantRuntimeService {
       if (replay?.outcome === 'resume_queued') {
         return await this.submitExclusive(normalizedCommand, prepared, clientPayloadHash)
       }
+      // An idle project must validate its model before starting a container.
+      // Active Turns retain their frozen configuration and still take the
+      // placement reconciliation path below before selecting start/steer.
+      if (!await hasAssistantRuntimeActiveTurn(normalizedCommand)) {
+        return await this.submitExclusive(normalizedCommand, prepared, clientPayloadHash)
+      }
       // A restarted Web process has no in-memory placement. Ensuring it before
       // selecting start/steer invokes the existing abandoned-Turn reconciler,
       // so a durable waiting_approval row can never keep a new message busy
@@ -281,6 +288,7 @@ export class AssistantRuntimeService {
       command: normalizedCommand,
       threadId: thread.threadId,
       clientPayloadHash,
+      assistantModelKey: model.modelKey,
     })
     if (admission.replayed && (
       admission.turn.status !== 'queued' || admission.turn.runtimeTurnId !== null
@@ -597,6 +605,7 @@ export class AssistantRuntimeService {
     const admission = await admitAssistantRuntimeTaskFollowUp({
       batchId,
       expected: followUp,
+      assistantModelKey: model.modelKey,
     })
     if (admission.replayed && (
       admission.turn.status !== 'queued' || admission.turn.runtimeTurnId !== null

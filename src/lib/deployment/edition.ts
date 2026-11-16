@@ -1,6 +1,10 @@
-export type DeploymentEdition = 'self-hosted' | 'cloud'
+export type DeploymentEdition = 'self-hosted' | 'cloud' | 'commercial'
 
-const DEPLOYMENT_EDITIONS = ['self-hosted', 'cloud'] as const satisfies ReadonlyArray<DeploymentEdition>
+const DEPLOYMENT_EDITIONS = ['self-hosted', 'cloud', 'commercial'] as const satisfies ReadonlyArray<DeploymentEdition>
+
+export function editionImplementationPath(edition: DeploymentEdition): string {
+  return edition === 'cloud' ? 'ee/src/edition' : `src/editions/${edition}`
+}
 
 function normalizeString(value: unknown): string | null {
   if (typeof value !== 'string') return null

@@ -7,6 +7,8 @@ import { recordUsageCostOnly, buildBillingMeta, buildBillingMetaRecord, isProjec
 import type { ApiType, UsageUnit } from './cost'
 import { BillingOperationError } from './errors'
 import { toMoneyNumber, type MoneyValue } from './money'
+import { assertMinorAmount } from './currency'
+import { assertCommercialLedgerReady } from './storage-unit'
 import { assertCreditAmount, assertSignedCreditAmount, CreditAmountError } from './credits'
 import {
   applyRefundExpiry,
@@ -83,7 +85,7 @@ type BalanceSnapshot = {
 }
 
 /**
- * Credits are whole numbers everywhere in the ledger, so amounts are compared
+ * Ledger units are whole numbers (CNY fen for commercial), so amounts are compared
  * with `===` rather than against an epsilon, and any fractional value is a
  * caller bug that must fail at this boundary instead of being rounded away.
  */
@@ -135,6 +137,7 @@ function toBalanceSnapshot(balance: {
 }
 
 export async function getBalance(userId: string) {
+  await assertCommercialLedgerReady(prisma)
   const balance = await prisma.userBalance.findUnique({
     where: { userId },
   })
@@ -174,6 +177,50 @@ export async function checkBalance(userId: string, requiredAmount: number): Prom
   return balance.balance >= requiredAmount
 }
 
+/** Callers own funding provenance; only the ledger writes permanent balance. */
+async function grantPermanentAmountInTransaction(
+  tx: Prisma.TransactionClient,
+  input: { userId: string; amountFen: number; sourceId: string; type: 'recharge' | 'redemption' },
+): Promise<void> {
+  await assertCommercialLedgerReady(tx)
+  const amountFen = assertMinorAmount(input.amountFen, 'funding amount')
+  if (amountFen === 0) throw new BillingOperationError('BILLING_INVALID_ADJUSTMENT_AMOUNT', 'funding must be positive')
+  await tx.userBalance.upsert({ where: { userId: input.userId }, create: { userId: input.userId }, update: {} })
+  await tx.$queryRaw`SELECT userId FROM user_balances WHERE userId = ${input.userId} FOR UPDATE`
+  const idempotencyKey = `${input.type}:${input.sourceId}`
+  const existing = await tx.balanceTransaction.findUnique({
+    where: { userId_type_idempotencyKey: { userId: input.userId, type: input.type, idempotencyKey } },
+  })
+  if (existing) {
+    if (existing.amount !== amountFen || existing.relatedId !== input.sourceId) {
+      throw new BillingOperationError('BILLING_ADJUSTMENT_IDEMPOTENCY_CONFLICT', 'funding replay differs')
+    }
+    return
+  }
+  const balance = await tx.userBalance.update({
+    where: { userId: input.userId }, data: { balance: { increment: amountFen } },
+  })
+  await tx.balanceTransaction.create({ data: {
+    userId: input.userId, type: input.type, amount: amountFen,
+    balanceAfter: usableCredits(toPoolState(balance), new Date()),
+    externalOrderId: input.type === 'recharge' ? input.sourceId : null,
+    relatedId: input.sourceId, idempotencyKey,
+    description: input.type === 'recharge' ? '余额充值' : '兑换码充值',
+  } })
+}
+
+export async function grantRechargeAmountInTransaction(
+  tx: Prisma.TransactionClient, input: { userId: string; amountFen: number; orderId: string },
+): Promise<void> {
+  await grantPermanentAmountInTransaction(tx, { ...input, sourceId: input.orderId, type: 'recharge' })
+}
+
+export async function grantRedemptionAmountInTransaction(
+  tx: Prisma.TransactionClient, input: { userId: string; amountFen: number; codeId: string },
+): Promise<void> {
+  await grantPermanentAmountInTransaction(tx, { ...input, sourceId: input.codeId, type: 'redemption' })
+}
+
 type LockedBalanceRow = {
   balance: number
   subscriptionCredits: number
@@ -181,20 +228,20 @@ type LockedBalanceRow = {
 }
 
 export type RealtimeUsageDebitResult = {
-  chargedCredits: number
+  chargedAmount: number
   balanceAfter: number
 }
 
 /**
- * Debit up to the currently available whole credits for one post-priced usage
+ * Debit up to the available integer minor-currency amount for one post-priced usage
  * fact. The caller owns usage identity and exact-price accumulation; this
  * function remains the only writer for balance and BalanceTransaction.
  */
-export async function consumeAvailableCreditsInTransaction(
+export async function consumeAvailableAmountInTransaction(
   tx: Prisma.TransactionClient,
   params: {
     userId: string
-    requiredCredits: number
+    requiredAmountFen: number
     idempotencyKey: string
     projectId: string
     action: string
@@ -205,7 +252,8 @@ export async function consumeAvailableCreditsInTransaction(
     metadata?: Record<string, unknown>
   },
 ): Promise<RealtimeUsageDebitResult> {
-  const requiredCredits = assertCreditAmount(params.requiredCredits, 'requiredCredits')
+  await assertCommercialLedgerReady(tx)
+  const requiredAmountFen = assertMinorAmount(params.requiredAmountFen, 'requiredAmountFen')
   await tx.userBalance.upsert({
     where: { userId: params.userId },
     create: { userId: params.userId, balance: 0, frozenAmount: 0, totalSpent: 0 },
@@ -226,15 +274,15 @@ export async function consumeAvailableCreditsInTransaction(
   const now = new Date()
   const state = toPoolState(row)
   const available = usableCredits(state, now)
-  const chargedCredits = Math.min(requiredCredits, available)
-  if (chargedCredits === 0) {
-    return { chargedCredits: 0, balanceAfter: available }
+  const chargedAmount = Math.min(requiredAmountFen, available)
+  if (chargedAmount === 0) {
+    return { chargedAmount: 0, balanceAfter: available }
   }
-  const split = planPoolDebit(state, chargedCredits, now)
+  const split = planPoolDebit(state, chargedAmount, now)
   if (!split) {
     throw new BillingOperationError('BILLING_BALANCE_DEBIT_CONFLICT', 'locked balance could not fund realtime usage', {
       userId: params.userId,
-      requiredCredits,
+      requiredAmountFen,
       available,
     })
   }
@@ -245,7 +293,7 @@ export async function consumeAvailableCreditsInTransaction(
       ...(split.subscription > 0
         ? { subscriptionCredits: { decrement: split.subscription } }
         : {}),
-      totalSpent: { increment: chargedCredits },
+      totalSpent: { increment: chargedAmount },
     },
   })
   const balanceAfter = usableCredits(toPoolState(updated), now)
@@ -253,7 +301,7 @@ export async function consumeAvailableCreditsInTransaction(
     data: {
       userId: params.userId,
       type: 'consume',
-      amount: -chargedCredits,
+      amount: -chargedAmount,
       balanceAfter,
       description: `${params.action} - ${params.model}`,
       relatedId: params.idempotencyKey,
@@ -267,7 +315,7 @@ export async function consumeAvailableCreditsInTransaction(
         apiType: params.apiType,
         metadata: {
           ...(params.metadata ?? {}),
-          chargedCost: chargedCredits,
+          chargedCost: chargedAmount,
           subscriptionCredits: split.subscription,
           rechargeCredits: split.recharge,
         },
@@ -282,11 +330,11 @@ export async function consumeAvailableCreditsInTransaction(
     projectId: params.projectId,
     details: {
       usageId: params.idempotencyKey,
-      chargedCredits,
+      chargedAmount,
       balanceAfter,
     },
   })
-  return { chargedCredits, balanceAfter }
+  return { chargedAmount, balanceAfter }
 }
 
 type FreezeBalanceOptions = {
@@ -420,6 +468,7 @@ export async function freezeBalanceInTransaction(
   amount: number,
   options?: FreezeBalanceOptions,
 ): Promise<FreezeBalanceResult> {
+  await assertCommercialLedgerReady(tx)
   const normalizedAmount = requirePositiveFreezeAmount(amount)
 
   if (options?.idempotencyKey) {
@@ -615,6 +664,7 @@ export async function confirmChargeWithRecordInTransaction(
     expected: FreezeExpectation
   },
 ): Promise<'settled' | 'already_settled'> {
+  await assertCommercialLedgerReady(tx)
   const freeze = await tx.balanceFreeze.findUnique({ where: { id: freezeId } })
   if (!freeze) {
     throw new BillingOperationError('BILLING_INVALID_FREEZE', 'Invalid freeze record', { freezeId })
@@ -734,7 +784,8 @@ export async function confirmChargeWithRecord(
 ): Promise<boolean> {
   try {
     await prisma.$transaction(async (tx) => {
-      const freeze = await tx.balanceFreeze.findUnique({ where: { id: freezeId } })
+      await assertCommercialLedgerReady(tx)
+  const freeze = await tx.balanceFreeze.findUnique({ where: { id: freezeId } })
       if (!freeze) throw new BillingOperationError('BILLING_INVALID_FREEZE', 'Invalid freeze record', { freezeId })
       await confirmChargeWithRecordInTransaction(tx, freezeId, recordParams, {
         chargedAmount: options?.chargedAmount,
@@ -768,6 +819,7 @@ export async function rollbackFreezeInTransaction(
   freezeId: string,
   expected: FreezeExpectation,
 ): Promise<'rolled_back' | 'already_rolled_back'> {
+  await assertCommercialLedgerReady(tx)
   const freeze = await tx.balanceFreeze.findUnique({ where: { id: freezeId } })
   if (!freeze) {
     throw new BillingOperationError('BILLING_INVALID_FREEZE', 'Invalid freeze record', { freezeId })
@@ -850,7 +902,8 @@ export async function rollbackFreezeInTransaction(
 export async function rollbackFreeze(freezeId: string): Promise<boolean> {
   try {
     await prisma.$transaction(async (tx) => {
-      const freeze = await tx.balanceFreeze.findUnique({ where: { id: freezeId } })
+      await assertCommercialLedgerReady(tx)
+  const freeze = await tx.balanceFreeze.findUnique({ where: { id: freezeId } })
       if (!freeze) throw new BillingOperationError('BILLING_INVALID_FREEZE', 'Invalid freeze record', { freezeId })
       await rollbackFreezeInTransaction(tx, freezeId, {
         userId: freeze.userId,
@@ -882,6 +935,7 @@ export async function increasePendingFreezeAmountInTransaction(
   freezeId: string,
   delta: number,
 ): Promise<boolean> {
+  await assertCommercialLedgerReady(tx)
   const normalizedDelta = normalizeMoney(Number(delta))
   if (!Number.isFinite(normalizedDelta) || normalizedDelta < 0) {
     throw new BillingOperationError('BILLING_INVALID_DELTA', 'delta must be a non-negative number', {
@@ -893,6 +947,7 @@ export async function increasePendingFreezeAmountInTransaction(
     return true
   }
 
+  await assertCommercialLedgerReady(tx)
   const freeze = await tx.balanceFreeze.findUnique({ where: { id: freezeId } })
   if (!freeze) {
     throw new BillingOperationError('BILLING_INVALID_FREEZE', 'Invalid freeze record', { freezeId })
@@ -1052,6 +1107,7 @@ export async function addBalanceWithTransaction(
   amount: number,
   reasonOrOptions?: string | AddBalanceOptions,
 ): Promise<void> {
+  await assertCommercialLedgerReady(tx)
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error('amount must be a positive number')
   }
@@ -1135,6 +1191,7 @@ export async function applyBalanceAdjustmentWithTransaction(
   signedAmount: number,
   options: ApplyBalanceAdjustmentOptions,
 ): Promise<'applied' | 'already_applied'> {
+  await assertCommercialLedgerReady(tx)
   const normalizedAmount = normalizeMoney(signedAmount)
   if (normalizedAmount === 0) {
     throw new BillingOperationError('BILLING_INVALID_ADJUSTMENT_AMOUNT', 'adjustment amount must be a non-zero number', {

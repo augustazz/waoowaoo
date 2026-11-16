@@ -1,5 +1,6 @@
 import type { CanvasGenerationRequestContext } from '@/lib/workspace-resource/canvas-generation-intent'
 import type { UIMessage } from 'ai'
+import { isCnyLedger } from '@/lib/billing/display'
 import { parseClientError } from '@/lib/errors/client'
 import { isKnownErrorCode } from '@/lib/errors/codes'
 import {
@@ -197,6 +198,15 @@ export function resolveWorkspaceAssistantFailureView(params: {
   const { facts } = params
   const localized = facts.code ? params.localizeCode(facts.code)?.trim() || null : null
   const headline = localized ?? params.unknownFallback
+  // Only native provider evidence warrants API settings guidance. A browser
+  // connection failure or local runtime startup error cannot diagnose a provider.
+  // Commercial deployments do not expose provider credential settings to
+  // users, so this CTA would lead nowhere.
+  const providerUnavailable = !isCnyLedger() && Boolean(facts.diagnostic) && (
+    facts.code === 'EXTERNAL_ERROR'
+    || facts.code === 'NETWORK_ERROR'
+    || facts.code === 'GENERATION_TIMEOUT'
+  )
 
   return {
     tone: 'danger',
@@ -205,7 +215,9 @@ export function resolveWorkspaceAssistantFailureView(params: {
       facts.diagnostic ? params.formatDiagnostic(facts.diagnostic) : null,
       facts.requestId ? params.formatReference(facts.requestId) : null,
     ].filter((value): value is string => Boolean(value)).join('\n') || null,
-    action: facts.code && isKnownErrorCode(facts.code)
+    action: providerUnavailable
+      ? 'open_provider_settings'
+      : facts.code && isKnownErrorCode(facts.code)
       ? projectErrorForUser(facts.code, facts.requestId).action
       : null,
   }

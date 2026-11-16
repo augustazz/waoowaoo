@@ -68,6 +68,7 @@
         "taskCount": "{count} generation tasks",
         "priceHidden": "Price hidden",
         "priceCredits": "Up to {cost} credits",
+        "priceAmount": "Up to {amount}",
         "destructiveBody": "Remove “{target}” from the current project tree. This is a soft delete and remains recoverable through the system restore capability.",
         "destructiveBodyMany": "Remove {count} resources from the current project tree: {names}. This is a soft delete; undo (⌘Z) brings them back."
       },

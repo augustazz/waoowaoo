@@ -16,3 +16,6 @@ export const ProfileOverviewSection: EditionClientContract['ProfileOverviewSecti
   selectedEditionClient.ProfileOverviewSection
 export const ProfileBillingSection: EditionClientContract['ProfileBillingSection'] =
   selectedEditionClient.ProfileBillingSection
+
+export const ProfileWalletSection: EditionClientContract['ProfileWalletSection'] =
+  selectedEditionClient.ProfileWalletSection

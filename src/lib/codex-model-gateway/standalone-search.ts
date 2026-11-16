@@ -173,7 +173,7 @@ async function recordSearchUsage(input: {
       userId: input.userId,
       action: 'assistant.web_search',
       usage: fact,
-      exactRetailCredits: priceCatalogLlmUsage(fact),
+      exactRetailAmount: priceCatalogLlmUsage(fact),
       pricingSource: 'catalog_usage',
       metadata: { turnId: input.turnId, requestId: input.requestId },
     })

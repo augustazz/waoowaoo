@@ -99,6 +99,8 @@ model ProjectAgentTurn {
   contextJson        Json
   planJson           Json?
   runtimeTurnId      String?                @unique @db.VarChar(191)
+  /// Frozen at admission so an admin model change cannot break an active Turn.
+  assistantModelKey  String?                @db.VarChar(191)
   assistantMessageId String?                @db.VarChar(191)
   stopReason         String?                @db.VarChar(64)
   failure            Json?
@@ -116,6 +118,7 @@ model ProjectAgentTurn {
   @@unique([threadId, sourceKind, sourceId])
   @@index([threadId, status, createdAt])
   @@index([projectId, userId, status, createdAt])
+  @@index([assistantModelKey])
   @@map("project_agent_turns")
 }
 
@@ -303,6 +306,7 @@ model User {
   usageCosts           UsageCost[]
   llmBillingMeter      LlmBillingMeter?
   balance              UserBalance?
+  modelPolicy          UserModelPolicy?
   subscription         Subscription?
   preferences          UserPreference?
   paidBetaSeats        PaidBetaSeat[]
@@ -389,15 +393,107 @@ model UserBalance {
 /// exact retail usage crosses a whole-credit boundary.
 model LlmBillingMeter {
   userId                     String   @id
-  prepaidMicrocredits        BigInt   @default(0)
-  totalRetailMicrocredits    BigInt   @default(0)
-  totalChargedCredits        Int      @default(0)
-  totalUncoveredMicrocredits BigInt   @default(0)
+  prepaidMicrofen        BigInt   @default(0)
+  totalRetailMicrofen    BigInt   @default(0)
+  totalChargedFen        Int      @default(0)
+  totalUncoveredMicrofen BigInt   @default(0)
+  outstandingMicrofen    BigInt   @default(0)
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @default(now()) @updatedAt
   user                       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("llm_billing_meters")
+}
+
+/// Financial records deliberately keep scalar owner ids, with no cascading
+/// User/Project foreign keys. Account deletion must not erase payment evidence.
+model PaymentOrder {
+  id                    String   @id @db.VarChar(32)
+  userId                String   @db.VarChar(191)
+  requestKey            String   @db.VarChar(128)
+  productId             String   @db.VarChar(64)
+  productVersion        String   @db.VarChar(32)
+  amountFen             Int
+  currency              String   @db.VarChar(3)
+  provider              String   @db.VarChar(32)
+  merchantId            String   @db.VarChar(64)
+  appId                 String   @db.VarChar(64)
+  status                String   @default("pending") @db.VarChar(16)
+  providerTransactionId String?  @unique @db.VarChar(64)
+  codeUrl               String?  @db.Text
+  expiresAt             DateTime
+  paidAt                DateTime?
+  grantedAt             DateTime?
+  nextCheckAt           DateTime @default(now())
+  checkAttempts         Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([userId, requestKey])
+  @@index([status, nextCheckAt])
+  @@index([userId, createdAt])
+  @@map("payment_orders")
+}
+
+/// Verified payment facts only, not raw callback bodies or personal data.
+model PaymentEvent {
+  id                    String   @id @default(uuid())
+  provider              String   @db.VarChar(32)
+  eventId               String   @db.VarChar(128)
+  orderId               String   @db.VarChar(32)
+  providerTransactionId String   @db.VarChar(64)
+  merchantId            String   @db.VarChar(64)
+  appId                 String   @db.VarChar(64)
+  amountFen             Int
+  currency              String   @db.VarChar(3)
+  paidAt                DateTime
+  payloadHash           String   @db.VarChar(64)
+  status                String   @default("pending") @db.VarChar(16)
+  attempts              Int      @default(0)
+  nextAttemptAt         DateTime @default(now())
+  failureCode           String?  @db.VarChar(64)
+  createdAt             DateTime @default(now())
+  processedAt           DateTime?
+
+  @@unique([provider, eventId])
+  @@index([status, nextAttemptAt])
+  @@index([orderId])
+  @@map("payment_events")
+}
+
+/// Immutable grant provenance; consumption/refund allocation follows in M1.
+model WalletFundingLot {
+  id           String   @id @default(uuid())
+  orderId      String   @unique @db.VarChar(32)
+  userId       String   @db.VarChar(191)
+  amountFen    Int
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("wallet_funding_lots")
+}
+
+/// Inbox for actual LLM usage. Retried ledger work never calls the model again.
+model RealtimeLlmSettlement {
+  usageId               String   @id @db.VarChar(191)
+  userId                String   @db.VarChar(191)
+  projectId             String   @db.VarChar(191)
+  action                String   @db.VarChar(191)
+  model                 String   @db.VarChar(191)
+  identityHash          String   @db.VarChar(64)
+  input                 Json
+  retailMicrofen    BigInt
+  chargedAmount        Int      @default(0)
+  uncoveredMicrofen BigInt   @default(0)
+  status                String   @default("pending") @db.VarChar(16)
+  attempts              Int      @default(0)
+  nextAttemptAt         DateTime @default(now())
+  createdAt             DateTime @default(now())
+  settledAt             DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+  @@map("realtime_llm_settlements")
 }
 
 /// One user's subscription. A user has at most one; changing plan updates this
@@ -1106,4 +1202,82 @@ model LegacyMediaRefBackup {
   @@index([runId])
   @@index([tableName, fieldName])
   @@map("legacy_media_refs_backup")
+}
+
+/// One admin/CLI issuance request. Raw bearer codes are shown once; only their
+/// SHA-256 digests live in `WalletRedemptionCode`.
+model WalletRedemptionBatch {
+  id            String    @id @default(uuid())
+  requestKey    String    @db.VarChar(128)
+  createdBy     String    @db.VarChar(191)
+  amountFen     Int
+  codeCount     Int
+  redeemedCount Int       @default(0)
+  expiresAt     DateTime?
+  disabledAt    DateTime?
+  createdAt     DateTime  @default(now())
+  codes         WalletRedemptionCode[]
+
+  @@unique([createdBy, requestKey])
+  @@index([createdAt])
+  @@map("wallet_redemption_batches")
+}
+
+// Raw bearer codes are shown once to the issuer; only their SHA-256 digest is stored.
+model WalletRedemptionCode {
+  id         String    @id @default(uuid())
+  codeHash   String    @unique @db.Char(64)
+  batchId    String?
+  amountFen  Int
+  expiresAt  DateTime?
+  disabledAt DateTime?
+  redeemedBy String?
+  redeemedAt DateTime?
+  createdBy  String
+  createdAt  DateTime  @default(now())
+  batch      WalletRedemptionBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([redeemedBy])
+  @@index([batchId])
+  @@map("wallet_redemption_codes")
+}
+
+/// Commercial-only per-user Assistant override. Absence means "inherit the
+/// platform default". Values must pass `resolveAssistantModelAvailability` at
+/// save time; a policy that later becomes unusable falls back to the platform
+/// default for new Turns only.
+model UserModelPolicy {
+  userId            String   @id @db.VarChar(191)
+  assistantModelKey String   @db.VarChar(191)
+  updatedBy         String   @db.VarChar(191)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_model_policies")
+}
+
+/// Append-only admin operation trail. `detail` must never contain raw codes,
+/// passwords, keys or other bearer material.
+model AdminAuditLog {
+  id         String   @id @default(uuid())
+  actorId    String   @db.VarChar(191)
+  action     String   @db.VarChar(64)
+  targetType String   @db.VarChar(32)
+  targetId   String   @db.VarChar(191)
+  result     String   @default("success") @db.VarChar(16)
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@map("admin_audit_logs")
+}
+
+/// Serializes the one-time commercial conversion and fences old-unit writes.
+model BillingStorageVersion {
+  id   String @id @db.VarChar(32)
+  unit String @db.VarChar(32)
+
+  @@map("billing_storage_versions")
 }

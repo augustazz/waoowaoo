@@ -14,5 +14,99 @@
     "minutesAgo": "{n}m ago",
     "hoursAgo": "{n}h ago",
     "daysAgo": "{n}d ago"
+  },
+  "storyStarter": {
+    "title": "Start with a story",
+    "coverAlt": "Story cover for {title}",
+    "subtitle": "The characters and plot are ready. Pick a story and start writing.",
+    "start": "Start with this story",
+    "edit": "Edit the setup",
+    "starting": "Starting…",
+    "close": "Close",
+    "cancel": "Cancel",
+    "hint": "Create and save a first-episode screenplay, then keep refining it.",
+    "episode": "Episode 1 · {duration}",
+    "detailsTitle": "Make this story yours",
+    "detailsDescription": "Use the setup as it is, or change a few details before starting.",
+    "characters": "Characters",
+    "name": "Name",
+    "identity": "Role",
+    "personality": "Personality",
+    "motivation": "Motivation",
+    "relationships": "Relationships",
+    "story": "Story setup",
+    "setting": "Setting",
+    "tone": "Tone",
+    "duration": "Episode duration",
+    "conflict": "Central conflict",
+    "opening": "Opening event",
+    "beats": "Plot development",
+    "beat": "Beat {n}",
+    "episodeEnding": "Episode ending",
+    "endingDirection": "Series ending direction",
+    "additionalRequirements": "Additional requirements",
+    "additionalPlaceholder": "For example: lighter dialogue and a more decisive protagonist…",
+    "attachmentsIncluded": "Includes {count} attachments from your home draft.",
+    "recoveryTitle": "Your project is created; writing has not started",
+    "recoveryDescription": "Your setup is still here. Continue in the same project without creating another. Keep this page open.",
+    "resume": "Continue this project",
+    "openProject": "Open the created project",
+    "instruction": "I have chosen and confirmed the story direction below. Write in English. Create and save the complete first-episode screenplay using this setup. The motivations, relationships, central conflict, episode ending and series ending direction are already chosen; do not ask me to choose a story direction again. Reasonably fill unspecified details. My explicit changes in the additional requirements take priority. Complete and save the screenplay first; I will request images, audio or video separately.",
+    "preset": {
+      "title": "The Ten-Minute Warning",
+      "logline": "A courier finds a phone that predicts mistakes ten minutes ahead. Every correction brings an unexpected cost.",
+      "genre": "Urban fantasy",
+      "tone": "Suspense with warmth, driven by difficult choices",
+      "targetDuration": "60–90 seconds",
+      "setting": "A present-day city on a rainy night. A street repair stall, an alley and an elderly customer’s doorway are the main locations.",
+      "characters": [
+        {
+          "id": "courier",
+          "name": "Chen Yue",
+          "identity": "Young food courier",
+          "personality": "Gruff but kind; carries his problems alone",
+          "motivation": "Keep his job and pay rent without abandoning someone who needs help"
+        },
+        {
+          "id": "repairer",
+          "name": "Lin Lan",
+          "identity": "Street-stall phone repairer",
+          "personality": "Reserved and calm; knows part of the phone’s secret",
+          "motivation": "Find the new owner and prevent a repeat of her own past mistakes"
+        },
+        {
+          "id": "customer",
+          "name": "Mr. Zhou",
+          "identity": "An elderly regular who lives alone and orders the same porridge",
+          "personality": "Stubborn and reluctant to burden others",
+          "motivation": "Remain independent and conceal his declining health"
+        }
+      ],
+      "relationships": [
+        {
+          "from": "courier",
+          "to": "customer",
+          "description": "A familiar delivery worker and a regular customer; brief encounters have built trust"
+        },
+        {
+          "from": "courier",
+          "to": "repairer",
+          "description": "The phone connects them: one wants to avoid mistakes, while the other knows there is a cost"
+        }
+      ],
+      "centralConflict": "The courier avoids a delivery mistake after reading the phone’s warning, but misses the moment to discover the customer’s medical emergency. Keeping his earnings conflicts with helping in time. The phone reveals only a local mistake, never a guaranteed better outcome.",
+      "opening": "In the rain, the phone lights up: In ten minutes, you will regret taking this porridge upstairs. The courier is outside his regular customer’s building.",
+      "beats": [
+        "The courier follows the warning, skips the stairs and takes another route, believing he has avoided a mistake.",
+        "A call from the elderly customer carries only a crashing sound before disconnecting. The courier realizes he may have missed a plea for help.",
+        "Another delivery reminder sounds. The courier gives up his on-time score, returns to the door and calls emergency services."
+      ],
+      "episodeEnding": "A weak response finally comes from behind the door. The courier accepts the delivery penalty. Then the repairer sends a message: That was only the first thing you changed. End with rescue underway and the phone’s rules still unresolved.",
+      "endingDirection": "In later episodes the courier and repairer discover that the warnings come from a previous owner’s failed choices, not a complete future. The courier ultimately abandons the pursuit of zero mistakes and accepts responsibility for his choices. The elderly customer survives, and they end their dependence on the warnings. Episode one seeds this arc without revealing the full truth."
+    },
+    "storyTitle": "Story title",
+    "logline": "Logline",
+    "genre": "Genre",
+    "source": "Selected story card"
   }
 }

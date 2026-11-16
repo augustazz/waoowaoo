@@ -6,4 +6,8 @@ export async function register() {
 
   const { installNodeProcessCrashObservers } = await import('./instrumentation-node')
   installNodeProcessCrashObservers()
+  const { getBillingModeSync } = await import('./lib/billing/mode')
+  const { getDeploymentConfig } = await import('./lib/deployment/config')
+  getBillingModeSync()
+  getDeploymentConfig()
 }

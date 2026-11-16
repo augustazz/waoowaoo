@@ -11,12 +11,14 @@ export const editionAuth = {
         identity: { label: 'Identity', type: 'text' },
         password: { label: 'Password', type: 'password' },
         mode: { label: 'Mode', type: 'text' },
+        inviteCode: { label: 'Invite code', type: 'text' },
       },
       async authorize(credentials) {
         return await authorizePasswordIdentity({
           identity: credentials?.identity,
           password: credentials?.password,
           mode: credentials?.mode,
+          inviteCode: credentials?.inviteCode,
         })
       },
     })]

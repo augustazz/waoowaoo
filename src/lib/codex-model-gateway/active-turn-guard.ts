@@ -34,14 +34,22 @@ export async function requireCodexModelGatewayModelActiveTurn(
   scope: CodexModelGatewayScope,
   ownerToken: string,
   runtimeTurnId: string,
-): Promise<{ readonly turnId: string; readonly attempt: number }> {
+): Promise<{
+  readonly turnId: string
+  readonly attempt: number
+  readonly assistantModelKey: string | null
+}> {
   try {
     const active = await requireAssistantRuntimeModelCapabilityTurn({
       scope,
       ownerToken,
       runtimeTurnId,
     })
-    return { turnId: active.turnId, attempt: active.attempt }
+    return {
+      turnId: active.turnId,
+      attempt: active.attempt,
+      assistantModelKey: active.assistantModelKey,
+    }
   } catch (error) {
     if (!(error instanceof AssistantRuntimeCapabilityTurnError)) throw error
     throw new CodexModelGatewayError('ACTIVE_TURN_REQUIRED', 403, error)

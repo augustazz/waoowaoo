@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { createAuthUser } from '@/lib/auth/account-onboarding'
 import { readPasswordAuthMode } from '@/lib/auth/password-auth-contract'
+import { assertRegistrationAllowed, RegistrationPolicyError } from '@/lib/auth/registration-policy'
 import { AUTH_PASSWORD_MIN_LENGTH } from '@/lib/auth/password-policy'
 import { logAuthAction } from '@/lib/logging/semantic'
 import { prisma } from '@/lib/prisma'
@@ -67,6 +68,7 @@ export async function authorizePasswordIdentity(input: {
   identity: unknown
   password: unknown
   mode: unknown
+  inviteCode?: unknown
 }): Promise<PasswordAuthUser | null> {
   const mode = readPasswordAuthMode(input.mode)
   if (!mode) {
@@ -97,17 +99,40 @@ export async function authorizePasswordIdentity(input: {
     return null
   }
 
+  try {
+    // Check before spending bcrypt work. createAuthUser repeats the check as
+    // the single creation choke point.
+    assertRegistrationAllowed(input.inviteCode)
+  } catch (error) {
+    if (!(error instanceof RegistrationPolicyError)) throw error
+    logAuthAction('REGISTER', 'Registration rejected by invite policy', {
+      success: false,
+      provider: 'password',
+      code: error.code,
+    }, undefined, name)
+    return null
+  }
+
   const hashedPassword = await bcrypt.hash(password, 12)
   try {
     const user = await prisma.$transaction(async (tx) => (
       await createAuthUser(tx, {
         name,
         password: hashedPassword,
+        ...(typeof input.inviteCode === 'string' ? { registrationInviteCode: input.inviteCode } : {}),
       })
     ))
     logAuthAction('REGISTER', 'Password registration succeeded', { success: true, provider: 'password' }, user.id, name)
     return toPasswordAuthUser(user)
   } catch (error) {
+    if (error instanceof RegistrationPolicyError) {
+      logAuthAction('REGISTER', 'Registration rejected by invite policy', {
+        success: false,
+        provider: 'password',
+        code: error.code,
+      }, undefined, name)
+      return null
+    }
     if (getPrismaErrorCode(error) !== 'P2002') throw error
     logAuthAction('REGISTER', 'Username already registered', {
       success: false,

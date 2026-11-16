@@ -6,6 +6,10 @@ function unavailable(): Promise<Response> {
 }
 
 export const editionRouteHandlers = {
+  walletRedeemPost: unavailable,
+  paymentsOrderPost: unavailable,
+  paymentsOrderGet: unavailable,
+  paymentsWechatWebhookPost: unavailable,
   publicBetaWaitlistPost: unavailable,
   announcementsGet: unavailable,
   announcementAcknowledgePost: unavailable,

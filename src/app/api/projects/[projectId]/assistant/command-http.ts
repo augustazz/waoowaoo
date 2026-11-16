@@ -234,7 +234,7 @@ export function mapProjectAgentCommandError(error: unknown): ApiError {
     }
   }
 
-  const runtimeError = new ApiError('EXTERNAL_ERROR', {
+  const runtimeError = new ApiError('PROJECT_AGENT_RUNTIME_FAILED', {
     code: 'PROJECT_AGENT_RUNTIME_FAILED',
     message: 'PROJECT_AGENT_RUNTIME_FAILED',
   })

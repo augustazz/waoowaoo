@@ -16,3 +16,4 @@ if (existsSync('ee/package.json')) {
 }
 
 runNpm(['run', 'typecheck'], 'self-hosted')
+runNpm(['run', 'typecheck'], 'commercial')

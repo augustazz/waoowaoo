@@ -1,3 +1,4 @@
+import { catalogPriceToLedgerAmount } from './storage-unit'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { usdToCredits } from '@/lib/ai-registry/pricing-currency'
@@ -36,7 +37,7 @@ export function buildLlmUsageFactId(
 
 /** Cloud OpenRouter returns its exact USD charge on every completed response. */
 export function priceReportedOpenRouterUsage(costUsd: number): number {
-  return retailCreditsFromCostCny(usdToCredits(costUsd), 'text')
+  return catalogPriceToLedgerAmount(retailCreditsFromCostCny(usdToCredits(costUsd), 'text'))
 }
 
 /** Hosted OpenAI search has no response cost field, so its catalog is canonical. */
