@@ -58,8 +58,12 @@
 | Task Critical | `npm run test:critical:task` | 真实 DB/Redis 的提交原子性、幂等、并发与账本边界 |
 | Temporal Critical | `npm run test:critical:temporal` | 真实执行平面的 Worker 丢失、heartbeat、ACK 丢失与重放 |
 | Billing Critical | `npm run test:critical:billing`、`:billing-concurrency` | 余额、冻结、结算、逆向资金事件与并发账本 |
+| Commerce Critical | `npm run test:critical:commerce` | 真实 MySQL 的付款履约原子性、单次兑换、并发重放、用量累计结算及欠费清偿；以现金/积分守恒和独立协议签名为 oracle，拒绝重复入账与少记消费 |
+| Admin Critical | `npm run test:critical:admin` | 真实 MySQL 的邀请注册、兑换码批次签发/CLI、Turn 模型快照与可用模型校验、管理员白名单/实时撤权、用户模型策略与回退；admin 目录必须由独立 suite 发现 |
 | Security Critical | `npm run test:critical:security` | 真实 owner/scope、媒体读取与跨项目写入拒绝 |
 | Browser Security | `npm run test:security` | 最小 authenticated/unauthenticated 权限边界 |
+
+商业计费的 Logic 用例以整数微积分守恒和微信支付 API v3 的签名/加密协议为 oracle，拒绝逐调用取整、篡改消息、过期签名及错误信任密钥；不以 adapter 的返回值或调用次数自证。
 
 `npm run test:critical` 只聚合上述 Critical 子集。仓库没有 journey 入口、golden scenario
 registry、脚本模型 Provider 或创作行为自动化。依赖或 namespace 未就绪必须失败，禁止退回 mock
@@ -80,3 +84,7 @@ server 或内存替身。
 - 删除某个脚本后，第二段 typecheck 的 include 仍只指向已删除文件和未跟踪的生成声明；工作区恰好
   有该生成文件时检查"成功"却没检查任何 runtime script，干净 worktree 才暴露 → 空输入冒充静态
   验证 → 直接枚举真实入口（TG-13）。首次真正检查随即发现两份脚本仍引用已删除的旧 Task 类型。
+
+兑换码 Critical 用例以一次性权益与积分守恒为独立 oracle：真实 MySQL 行锁下同账号重试、跨账号竞争、到期/停用拒绝、数据库故障回滚及欠费清偿，拒绝重复发放、余额与用码状态部分提交。静态检查无法证明并发事务的这些性质。
+
+商业金额改造的 Logic 用例以人民币十进制/分币定义和微分守恒为 oracle，拒绝浮点金额转换误差、分以下输入与整数溢出；Critical 用例另验证一分钱兑换、旧值转换一次且重跑不放大，以防金额翻倍或历史价值丢失。
