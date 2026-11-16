@@ -204,6 +204,9 @@ function isExampleEnvFile(filePath) {
 
 function isAllowedContentMatch(filePath, ruleId, matchedText) {
   if (ruleId !== 'database-url-with-password') return false
+  // Documentation placeholders such as
+  // `mysql://user:password@host:3306/database` in UI hints.
+  if (/:\/\/(?:user|username):(?:password)@/i.test(matchedText)) return true
   if (
     filePath === '.env.example'
     || filePath === 'docker-compose.yml'
