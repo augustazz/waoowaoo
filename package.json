@@ -147,7 +147,7 @@
     "lru-cache": "^11.2.6",
     "lucide-react": "^0.575.0",
     "mammoth": "^1.11.0",
-    "next": "16.3.4",
+    "next": "16.4.5",
     "next-auth": "^4.24.15",
     "next-intl": "^4.7.0",
     "openai": "^6.46.0",
@@ -157,7 +157,7 @@
     "react-dom": "^19.1.2",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "sharp": "^0.35.3",
+    "sharp": "^0.35.6",
     "undici": "^7.29.0",
     "zod": "^4.4.3"
   },
